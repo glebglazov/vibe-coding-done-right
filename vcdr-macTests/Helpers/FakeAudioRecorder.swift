@@ -24,8 +24,7 @@ final class FakeAudioRecorder: AudioRecording {
     var liveFiles: [URL] { startedFiles.filter { live.values.contains($0) } }
     private var live: [RecordingHandle: URL] = [:]
 
-    /// The file of the recording the waveform shows: the newest started, as
-    /// `AudioRecorder` meters it, until it stops.
+    /// The file of the recording the waveform shows, until it stops.
     var meteredFile: URL? { metered.flatMap { live[$0] } }
     private var metered: RecordingHandle?
 
@@ -53,7 +52,6 @@ final class FakeAudioRecorder: AudioRecording {
         }
         let handle = RecordingHandle()
         live[handle] = file
-        metered = handle
         return .success(handle)
     }
 
@@ -76,6 +74,11 @@ final class FakeAudioRecorder: AudioRecording {
     func releaseStops() {
         heldStops.forEach { $0.resume() }
         heldStops = []
+    }
+
+    func showLevels(of handle: RecordingHandle) {
+        guard live[handle] != nil else { return }
+        metered = handle
     }
 
     /// Lets the start with this index in `startedFiles` finish.

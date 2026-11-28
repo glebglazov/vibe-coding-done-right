@@ -10,11 +10,14 @@ struct RecordingHandle: Hashable, Sendable {
 /// start open and release it, which the microphone cannot do on demand.
 @MainActor
 protocol AudioRecording: AnyObject {
-    /// Recent level samples (0.0–1.0) of the newest live recording, oldest
-    /// first, for the waveform.
+    /// Recent level samples (0.0–1.0) of the recording `showLevels(of:)`
+    /// named, oldest first, for the waveform. Flat while there is none.
     var audioLevels: [Float] { get }
 
     func startRecording(deviceUID: String?) async -> Result<RecordingHandle, RecordingStartFailure>
+
+    /// Makes the waveform show this recording until it stops.
+    func showLevels(of handle: RecordingHandle)
 
     /// Stops the recording and returns its file once the file is complete. A
     /// handle that is not live returns nil and changes nothing.

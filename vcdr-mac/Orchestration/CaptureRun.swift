@@ -45,6 +45,7 @@ final class CaptureRun {
             return
         }
         self.recording = recording
+        audio.showLevels(of: recording)
     }
 
     /// Takes charge of the media pause this run holds while it records.

@@ -38,8 +38,8 @@ final class AudioRecorder: AudioRecording {
     }
 
     @ObservationIgnored private var live: [RecordingHandle: LiveRecording] = [:]
-    /// The newest live recording: the one the waveform shows.
-    @ObservationIgnored private var newest: RecordingHandle?
+    /// The live recording the waveform shows.
+    @ObservationIgnored private var metered: RecordingHandle?
 
     #if DEBUG
     /// When set, startRecording() copies this file instead of using the real microphone.
@@ -101,7 +101,6 @@ final class AudioRecorder: AudioRecording {
                 microphone: microphone,
                 levelMeter: meterLevels(of: handle, writer: microphone.writer)
             )
-            newest = handle
             Logger.recording.info("Recording started: \(audioFile.lastPathComponent)")
             return .success(handle)
         } catch {
@@ -115,8 +114,8 @@ final class AudioRecorder: AudioRecording {
         guard let recording = live.removeValue(forKey: handle) else { return nil }
 
         recording.levelMeter?.cancel()
-        if newest == handle {
-            newest = nil
+        if metered == handle {
+            metered = nil
             audioLevels = Array(repeating: 0, count: Self.levelSampleCount)
         }
         await recording.microphone?.stop()
@@ -124,14 +123,19 @@ final class AudioRecorder: AudioRecording {
         return recording.url
     }
 
-    /// Feeds the waveform while this recording is the newest one. Ends when
+    func showLevels(of handle: RecordingHandle) {
+        guard live[handle] != nil else { return }
+        metered = handle
+    }
+
+    /// Feeds the waveform while this recording is the one it shows. Ends when
     /// the recording stops.
     private func meterLevels(of handle: RecordingHandle, writer: RecordingFileWriter) -> Task<Void, Never> {
         Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.levelSampleInterval)
                 guard let self else { return }
-                guard self.newest == handle else { continue }
+                guard self.metered == handle else { continue }
                 let level = writer.level
                 // Fast attack, quick decay: jump to new level immediately when louder,
                 // but decay exponentially when quieter so bars drop fast after speech
@@ -161,7 +165,6 @@ final class AudioRecorder: AudioRecording {
             microphone: nil,
             levelMeter: nil
         )
-        newest = handle
         Logger.recording.info("Test recording started with: \(sourceURL.lastPathComponent)")
         return .success(handle)
     }
