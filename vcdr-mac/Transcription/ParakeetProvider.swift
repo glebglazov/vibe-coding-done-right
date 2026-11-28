@@ -114,7 +114,14 @@ actor ParakeetProvider: TranscriptionProvider {
             // Phase 2: Compile CoreML models for Neural Engine (the slow part)
             initPhase = .loadingModel
             let compileStart = ContinuousClock.now
-            let models = try await AsrModels.load(from: modelDir, version: Self.version)
+            // `AsrModels.load` compiles each model with the blocking
+            // `MLModel(contentsOf:)`, which must not hold a cooperative-pool
+            // thread for the minutes a compile can take.
+            let models = try await withTaskExecutorPreference(
+                BlockingWorkExecutor(qos: DispatchQoS.QoSClass(Task.currentPriority))
+            ) {
+                try await AsrModels.load(from: modelDir, version: Self.version)
+            }
             Logger.transcription.info("Model compilation completed in \(self.elapsedMs(since: compileStart))")
 
             let initStart = ContinuousClock.now

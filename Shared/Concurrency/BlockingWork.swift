@@ -43,6 +43,30 @@ func withThrowingBlockingTask<T>(
     }
 }
 
+/// A task executor that runs its jobs on a GCD global queue, for async code we
+/// do not own that blocks a thread synchronously somewhere inside, where
+/// `withBlockingTask` cannot reach the blocking call.
+///
+/// Under `withTaskExecutorPreference(BlockingWorkExecutor(...))`, every
+/// nonisolated async function the body calls runs its jobs here instead of on
+/// the cooperative pool: FluidAudio's `AsrModels.load`, for one, compiles each
+/// CoreML model with the synchronous `MLModel(contentsOf:)` inside an async
+/// function. Actor-isolated code still runs on its actor.
+nonisolated final class BlockingWorkExecutor: TaskExecutor {
+    private let queue: DispatchQueue
+
+    init(qos: DispatchQoS.QoSClass) {
+        queue = .global(qos: qos)
+    }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.async {
+            job.runSynchronously(on: self.asUnownedTaskExecutor())
+        }
+    }
+}
+
 extension DispatchQoS.QoSClass {
     /// Maps a `TaskPriority` to the closest GCD QoS class so blocking work
     /// offloaded via `withBlockingTask` keeps the priority its caller intended
