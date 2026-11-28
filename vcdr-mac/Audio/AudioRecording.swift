@@ -14,6 +14,10 @@ protocol AudioRecording: AnyObject {
     /// named, oldest first, for the waveform. Flat while there is none.
     var audioLevels: [Float] { get }
 
+    /// Hears that a live recording stopped capturing on its own. Its file
+    /// still holds what came before; a stop hands it over as usual.
+    var onRecordingLost: (@MainActor (RecordingHandle) -> Void)? { get set }
+
     func startRecording(deviceUID: String?) async -> Result<RecordingHandle, RecordingStartFailure>
 
     /// Makes the waveform show this recording until it stops.

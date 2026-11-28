@@ -145,6 +145,23 @@ struct CaptureSessionSingleCycleTests {
         })
     }
 
+    @Test("A microphone that stops capturing mid-recording ends the recording, transcribes what it heard, and says so")
+    @MainActor
+    func lostMicrophoneTranscribesWhatItHeard() async {
+        let env = CaptureSessionTestEnvironment(
+            mockProvider: MockTranscriptionProvider(result: "words before the microphone stopped")
+        )
+        defer { env.cleanup() }
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { $0 == .recording })
+        env.audioRecorder.loseLiveRecordings()
+
+        #expect(await env.session.waitForNextIdle(timeout: .seconds(2))?.kind == .executed)
+        #expect(env.history.conversations.map(\.inputText) == ["words before the microphone stopped"])
+        #expect(env.fakePanel.calls.contains { if case .setError = $0 { true } else { false } })
+    }
+
     @Test("A model that gives up on its own while the run waits ends the run instead of leaving it transcribing")
     @MainActor
     func cancellationFromTheModelEndsTheRun() async {

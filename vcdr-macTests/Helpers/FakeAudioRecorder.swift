@@ -8,6 +8,7 @@ import Foundation
 final class FakeAudioRecorder: AudioRecording {
 
     var audioLevels: [Float] = []
+    var onRecordingLost: (@MainActor (RecordingHandle) -> Void)?
 
     /// Every start fails with this reason, the way a denied microphone would,
     /// without a real permission grant in the test host.
@@ -84,6 +85,12 @@ final class FakeAudioRecorder: AudioRecording {
     /// Lets the start with this index in `startedFiles` finish.
     func releaseStart(_ index: Int) {
         heldStarts.removeValue(forKey: index)?.resume()
+    }
+
+    /// Every live recording stops capturing, the way one does when the
+    /// microphone does not come back after a configuration change.
+    func loseLiveRecordings() {
+        live.keys.forEach { onRecordingLost?($0) }
     }
 
     /// Loses every recording, the way a recorder that captured nothing would

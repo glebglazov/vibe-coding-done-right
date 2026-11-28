@@ -37,6 +37,8 @@ final class AudioRecorder: AudioRecording {
         let levelMeter: Task<Void, Never>?
     }
 
+    @ObservationIgnored var onRecordingLost: (@MainActor (RecordingHandle) -> Void)?
+
     @ObservationIgnored private var live: [RecordingHandle: LiveRecording] = [:]
     /// The live recording the waveform shows.
     @ObservationIgnored private var metered: RecordingHandle?
