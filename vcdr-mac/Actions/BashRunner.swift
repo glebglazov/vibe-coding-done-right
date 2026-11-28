@@ -39,7 +39,9 @@ enum BashRunner {
     /// - `$VCDR_TEXT`: The input text
     /// - `$VCDR_DICTATION`: Alias for `$VCDR_TEXT`
     ///
-    /// Returns the command's stdout as a String.
+    /// Returns the command's stdout as a String. The command runs as long as
+    /// it needs; cancelling the calling task ends it and the processes it
+    /// started, and throws `CancellationError`.
     @discardableResult
     static func run(
         command: String,
@@ -54,38 +56,24 @@ enum BashRunner {
             Logger.actions.info("Executing bash command")
         }
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: shellPath)
-        process.arguments = ["-c", resolvedCommand]
-        process.environment = buildEnvironment(
-            text: text, extraEnvironment: extraEnvironment
-        )
-
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        process.standardInput = FileHandle.nullDevice
-
-        let terminationStatus: Int32
+        let termination: ChildProcess.Termination
         do {
-            terminationStatus = try await withCheckedThrowingContinuation { continuation in
-                process.terminationHandler = { proc in
-                    continuation.resume(returning: proc.terminationStatus)
-                }
-                do {
-                    try process.run()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+            termination = try await ChildProcess.run(
+                executableURL: URL(fileURLWithPath: shellPath),
+                arguments: ["-c", resolvedCommand],
+                environment: buildEnvironment(text: text, extraEnvironment: extraEnvironment),
+                standardError: .mergedIntoOutput
+            )
+        } catch is CancellationError {
+            Logger.actions.info("Bash command cancelled")
+            throw CancellationError()
         } catch {
             Logger.actions.error("Failed to run command: \(error)")
             throw ActionError.executionFailed(error.localizedDescription)
         }
 
-        // Process has exited — readDataToEndOfFile is non-blocking at this point
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        let output = String(data: data, encoding: .utf8) ?? ""
+        let terminationStatus = termination.status
+        let output = String(data: termination.output, encoding: .utf8) ?? ""
 
         if terminationStatus == 0 {
             Logger.actions.info("Command succeeded")
