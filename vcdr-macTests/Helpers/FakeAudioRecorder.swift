@@ -21,22 +21,20 @@ final class FakeAudioRecorder: AudioRecording {
     private(set) var startedFiles: [URL] = []
 
     /// The files of recordings that started and were never stopped.
-    private(set) var liveFiles: [URL] = []
+    var liveFiles: [URL] { startedFiles.filter { live.values.contains($0) } }
+    private var live: [RecordingHandle: URL] = [:]
 
     /// Starts waiting to be released, by their index in `startedFiles`.
     private var heldStarts: [Int: CheckedContinuation<Void, Never>] = [:]
     var heldStartCount: Int { heldStarts.count }
 
     private let sourceURL: URL
-    /// The one recording `stopRecording()` acts on, overwritten by each start
-    /// that finishes, as `AudioRecorder` does.
-    private var current: URL?
 
     init(sourceURL: URL) {
         self.sourceURL = sourceURL
     }
 
-    func startRecording(deviceUID: String?) async -> Result<Void, RecordingStartFailure> {
+    func startRecording(deviceUID: String?) async -> Result<RecordingHandle, RecordingStartFailure> {
         if let startFailure { return .failure(startFailure) }
         let file = FileManager.default.temporaryDirectory
             .appendingPathComponent("vcdr_fake_\(UUID().uuidString).wav")
@@ -48,16 +46,13 @@ final class FakeAudioRecorder: AudioRecording {
         if holdsStartsOpen {
             await withCheckedContinuation { heldStarts[index] = $0 }
         }
-        liveFiles.append(file)
-        current = file
-        return .success(())
+        let handle = RecordingHandle()
+        live[handle] = file
+        return .success(handle)
     }
 
-    func stopRecording() -> URL? {
-        guard let current else { return nil }
-        self.current = nil
-        liveFiles.removeAll { $0 == current }
-        return current
+    func stop(_ handle: RecordingHandle) -> URL? {
+        live.removeValue(forKey: handle)
     }
 
     /// Lets the start with this index in `startedFiles` finish.
@@ -68,8 +63,7 @@ final class FakeAudioRecorder: AudioRecording {
     /// Loses every recording, the way a recorder that captured nothing would
     /// leave them: a later stop finds no audio.
     func dropRecordings() {
-        current = nil
-        liveFiles = []
+        live = [:]
     }
 }
 

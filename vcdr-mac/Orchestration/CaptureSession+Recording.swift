@@ -22,66 +22,55 @@ extension CaptureSession {
         indicator.cancelPendingDismiss()
         indicator.hide()
 
-        if case .error = status.phase {
-            setStatus(.idle)
+        if case .error = state {
+            transition(to: .idle)
         }
 
-        guard case .idle = status.phase else {
+        guard case .idle = state else {
             Logger.app.warning("toggle pressed but not idle (phase: \(String(describing: self.status.phase)))")
-            if case .transcribing = status.phase {
+            if case .transcribing = state {
                 panel.buzz()
             }
             return
         }
 
-        setStatus(.preparingToRecord)
-
-        // If we bail out early we must drop back to idle — defer ensures it.
-        var preparingOK = false
-        defer {
-            if !preparingOK, case .preparingToRecord = status.phase {
-                Logger.app.error("startRecording exited while still preparing — resetting to idle")
-                setStatus(.idle)
-            }
-        }
-
-        let thisRun = RunState()
-        run = thisRun
+        let run = CaptureRun(previousActiveApp: NSWorkspace.shared.frontmostApplication, audio: audio)
+        transition(to: .preparing(run))
 
         // ADR-0006: the hotkey is never refused for an unready model. Audio
         // starts now and the model catches up in the background; if it hasn't
         // by stop, `processTranscription` holds the finished audio for it.
         showPanelMinimized()
-
-        let frontmostApp = NSWorkspace.shared.frontmostApplication
-        run?.previousActiveApp = frontmostApp
-        Logger.recording.info("Reading Cursor Context from app: \(frontmostApp?.bundleIdentifier ?? "unknown")")
+        Logger.recording.info("Reading Cursor Context from app: \(run.previousActiveApp?.bundleIdentifier ?? "unknown")")
 
         // Audio starts first, so the Cursor Context read never delays the start
         // of recording. `processTranscription` waits for the read to finish.
-        if case .failure(let failure) = await audio.startRecording(deviceUID: settings.audioSettings.preferredInputDeviceID) {
-            setStatus(.error(failure.message))
-            panel.setError(failure.message)
-            scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
-            emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
-            Logger.app.error("Failed to start recording: \(String(describing: failure))")
-            resetErrorAfterDelay()
-            return
-        }
+        let started = await audio.startRecording(deviceUID: settings.audioSettings.preferredInputDeviceID)
 
-        // ⇧⎋ during preparation discarded this run while the audio started.
-        // The microphone must not keep recording for a run that is gone, unless
-        // a newer run has started and owns it now.
-        guard case .preparingToRecord = status.phase, run?.conversationID == thisRun.conversationID else {
-            if run == nil, let audioURL = audio.stopRecording() {
+        // ⇧⎋ during preparation ended this run while the audio started. The
+        // recording this start began is its own to stop; a newer run's is not.
+        guard isCurrent(run) else {
+            if case .success(let handle) = started, let audioURL = audio.stop(handle) {
                 try? FileManager.default.removeItem(at: audioURL)
             }
             Logger.app.info("Recording started after its run was discarded; stopped it")
             return
         }
 
-        preparingOK = true
-        setStatus(.recording)
+        switch started {
+        case .failure(let failure):
+            transition(to: .error(failure.message))
+            panel.setError(failure.message)
+            scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
+            emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
+            Logger.app.error("Failed to start recording: \(String(describing: failure))")
+            resetErrorAfterDelay()
+            return
+        case .success(let handle):
+            run.own(handle)
+        }
+
+        transition(to: .recording(run))
         // The model this run needs may be one nothing has loaded — a Mode's
         // Transcription Override pins its own. Preparing it from here is what
         // makes the download run while the person speaks rather than after
@@ -89,25 +78,8 @@ extension CaptureSession {
         prepareTranscription(effectiveTranscription.model)
         startPreparationNarration()
         recordingStartInstant = .now
-
-        // Detached so the AX round-trips run off MainActor — otherwise they
-        // queue ahead of UI updates that happen during recording.
-        let reader = cursorContextReader
-        let bundleID = frontmostApp?.bundleIdentifier
-        let pid = frontmostApp?.processIdentifier
-        run?.cursorContextTask = Task.detached { [weak self] in
-            let cursorContext = await reader.read(bundleIdentifier: bundleID, pid: pid)
-
-            await MainActor.run {
-                self?.run?.cursorContext = cursorContext
-                // Report availability to the panel for UI indicator
-                let isAvailable = cursorContext != nil
-                self?.panel.setCursorContextAvailable(isAvailable)
-                Logger.recording.info("Cursor context capture: \(isAvailable ? "available" : "unavailable")")
-
-                // Set up observer for app switches during recording
-                self?.setupAppSwitchObserver(initialBundleID: bundleID)
-            }
+        run.readCursorContext(with: cursorContextReader) { [panel] isAvailable in
+            panel.setCursorContextAvailable(isAvailable)
         }
 
         // Pause media in the background now that audio is capturing. The
@@ -119,11 +91,16 @@ extension CaptureSession {
 
         // Notify delegate that recording started
         delegate?.captureSessionDidStartRecording(self)
+
+        // A stop pressed in "Starting…" had no recording to stop until now.
+        if run.pendingStop {
+            stopRecordingAndTranscribe()
+        }
     }
 
     /// Stops the active recording and kicks off transcription.
     func stopRecordingAndTranscribe() {
-        guard case .recording = status.phase else {
+        guard case .recording(let run) = state else {
             Task { await media.resumeIfNeeded() }
             if !isTransientRecordingPhase() {
                 indicator.hide()
@@ -133,9 +110,9 @@ extension CaptureSession {
 
         recordingStartInstant = nil
 
-        guard let audioURL = audio.stopRecording() else {
+        guard let audioURL = run.stopRecording() else {
             Task { await media.resumeIfNeeded() }
-            setStatus(.error("No audio recorded"))
+            transition(to: .error("No audio recorded"))
             panel.setError("No audio recorded")
             scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
             emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
@@ -143,7 +120,7 @@ extension CaptureSession {
             return
         }
 
-        setStatus(.transcribing)
+        transition(to: .transcribing(run))
         panel.setPhase(.processing)
 
         // Notify delegate that recording stopped (before transcription begins)
@@ -157,7 +134,7 @@ extension CaptureSession {
         }
 
         processingTask = Task { @MainActor in
-            await self.processTranscription(audioURL: audioURL)
+            await self.processTranscription(audioURL: audioURL, run: run)
         }
     }
 
@@ -174,7 +151,7 @@ extension CaptureSession {
         preparationNarrationTask?.cancel()
         preparationNarrationTask = nil
 
-        setStatus(.idle)
+        transition(to: .idle)
 
         if wasTranscribing {
             processingTask?.cancel()
@@ -182,7 +159,6 @@ extension CaptureSession {
         }
 
         Task { await media.resumeIfNeeded() }
-        endRun()
         recordingStartInstant = nil
         overrides.clearAll()
 
@@ -221,10 +197,9 @@ extension CaptureSession {
         pendingPreview = nil
         panel.dismiss()
         indicator.showDismissed()
-        endRun()
         overrides.clearAll()
-        if case .awaitingPreview = status.phase {
-            setStatus(.idle)
+        if case .awaitingPreview = state {
+            transition(to: .idle)
         }
         Logger.app.info("Capture dismissed")
     }
@@ -240,8 +215,8 @@ extension CaptureSession {
 
         // dismissOverlay only transitions to idle from .awaitingPreview.
         // When cancelling from .executing, we must explicitly go idle.
-        if case .executing = status.phase {
-            setStatus(.idle)
+        if case .executing = state {
+            transition(to: .idle)
         }
 
         if case .idle = status.phase {
@@ -250,10 +225,6 @@ extension CaptureSession {
     }
 
     // MARK: - Helpers
-
-    func endRun() {
-        run = nil
-    }
 
     func scheduleAutoDismiss(after duration: Duration) {
         autoDismissTask?.cancel()
@@ -268,8 +239,8 @@ extension CaptureSession {
         Task { [weak self] in
             try? await Task.sleep(for: Self.errorIndicatorDuration)
             guard let self else { return }
-            if case .error = self.status.phase {
-                self.setStatus(.idle)
+            if case .error = self.state {
+                self.transition(to: .idle)
             }
         }
     }
@@ -329,47 +300,6 @@ extension CaptureSession {
         switch status.phase {
         case .preparingToRecord, .transcribing: true
         default: false
-        }
-    }
-
-    // MARK: - App Switch Observer
-
-    /// Sets up an observer to detect when user switches apps during recording.
-    /// If the app changes, cursor context becomes stale and the indicator updates.
-    private func setupAppSwitchObserver(initialBundleID: String?) {
-        guard initialBundleID != nil else {
-            // If we didn't get a bundle ID initially, don't bother observing
-            return
-        }
-
-        let observer = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self = self,
-                  let run = self.run,
-                  let currentApp = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  let currentBundleID = currentApp.bundleIdentifier else {
-                return
-            }
-
-            // Check if app changed from the one we captured context from
-            if currentBundleID != initialBundleID {
-                // User switched apps - context is now stale
-                self.panel.setCursorContextAvailable(false)
-                Logger.recording.info("User switched apps during recording - cursor context is now stale")
-            }
-        }
-
-        run?.appSwitchObserver = observer
-    }
-
-    /// Removes the app switch observer if one was set up.
-    private func removeAppSwitchObserver() {
-        if let observer = run?.appSwitchObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-            run?.appSwitchObserver = nil
         }
     }
 }

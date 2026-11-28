@@ -5,7 +5,7 @@ import OSLog
 // MARK: - Input
 
 /// Immutable snapshot from CaptureSession. Everything the processor needs
-/// to run the pipeline. CaptureSession constructs this from its RunState.
+/// to run the pipeline. CaptureSession constructs this from its CaptureRun.
 struct TranscriptionInput: Sendable {
     let text: String
     let mode: Mode

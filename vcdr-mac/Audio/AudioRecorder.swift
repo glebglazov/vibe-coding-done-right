@@ -29,22 +29,28 @@ final class AudioRecorder: AudioRecording {
     /// so each bar reflects a different point in time.
     private(set) var audioLevels: [Float] = Array(repeating: 0, count: levelSampleCount)
 
-    private var audioRecorder: AVAudioRecorder?
-    /// nonisolated(unsafe) allows deinit cleanup. Safe because deinit runs
-    /// only when no other references exist, so no concurrent access is possible.
-    private nonisolated(unsafe) var levelTimer: Timer?
-    private var recordingStartTime: ContinuousClock.Instant?
+    /// One recording a start began. Each has its own recorder and level
+    /// meter, so a second start cannot take over the first one's.
+    private struct LiveRecording {
+        let url: URL
+        /// Nil for a DEBUG test file, which records nothing.
+        let recorder: AVAudioRecorder?
+        let startTime: ContinuousClock.Instant
+        let levelMeter: Task<Void, Never>?
+        /// The system default input device before this start changed it,
+        /// restored on stop. Prevents the Bluetooth A2DP→HFP codec switch
+        /// when the user selects a non-Bluetooth mic in the app's settings.
+        let previousDefaultInputDevice: AudioDeviceID?
+    }
+
+    @ObservationIgnored private var live: [RecordingHandle: LiveRecording] = [:]
+    /// The newest live recording: the one the waveform shows.
+    @ObservationIgnored private var newest: RecordingHandle?
 
     #if DEBUG
     /// When set, startRecording() copies this file instead of using the real microphone.
     var testAudioFileURL: URL?
-    private var testRecordingURL: URL?
     #endif
-
-    /// The system default input device before we changed it, restored on stop.
-    /// Prevents the Bluetooth A2DP→HFP codec switch when the user selects
-    /// a non-Bluetooth mic (e.g. built-in MacBook mic) in the app's settings.
-    private var previousDefaultInputDevice: AudioDeviceID?
 
     // MARK: - Constants
 
@@ -63,7 +69,7 @@ final class AudioRecorder: AudioRecording {
     /// 16-bit PCM depth for Parakeet compatibility
     private static let bitDepth = 16
     /// How often audio levels are sampled for the waveform display
-    private static let levelTimerInterval: TimeInterval = 0.05
+    private static let levelSampleInterval: Duration = .milliseconds(50)
     /// AVFoundation reports average power from roughly -N dBFS to 0 dBFS;
     /// this floor is used to normalize the value into a 0.0–1.0 range
     private static let decibelFloor: Float = 60
@@ -89,10 +95,10 @@ final class AudioRecorder: AudioRecording {
     /// default input device to that device so AVAudioRecorder uses it instead of
     /// whatever macOS auto-selected (which may be a Bluetooth mic, triggering
     /// the A2DP→HFP codec switch and degrading output quality).
-    func startRecording(deviceUID: String?) async -> Result<Void, RecordingStartFailure> {
+    func startRecording(deviceUID: String?) async -> Result<RecordingHandle, RecordingStartFailure> {
         #if DEBUG
         if let testURL = testAudioFileURL {
-            return startTestRecording(sourceURL: testURL) ? .success(()) : .failure(.unknown)
+            return startTestRecording(sourceURL: testURL)
         }
         #endif
 
@@ -104,10 +110,9 @@ final class AudioRecorder: AudioRecording {
         // Route to the preferred input device before AVAudioRecorder activates.
         // CoreAudio device switching is thread-safe, so run it off MainActor
         // to keep the UI responsive during recording start.
+        var previousDefaultInputDevice: AudioDeviceID?
         if let deviceUID {
-            if let previous = await Self.routeToPreferredInputOffMain(deviceUID: deviceUID) {
-                previousDefaultInputDevice = previous
-            }
+            previousDefaultInputDevice = await Self.routeToPreferredInputOffMain(deviceUID: deviceUID)
         }
 
         let tempDir = FileManager.default.temporaryDirectory
@@ -124,50 +129,51 @@ final class AudioRecorder: AudioRecording {
         ]
 
         do {
-            audioRecorder = try AVAudioRecorder(url: audioFile, settings: settings)
-            audioRecorder?.isMeteringEnabled = true
-            audioRecorder?.prepareToRecord()
+            let recorder = try AVAudioRecorder(url: audioFile, settings: settings)
+            recorder.isMeteringEnabled = true
+            recorder.prepareToRecord()
 
-            guard audioRecorder?.record() == true else {
+            guard recorder.record() else {
                 Logger.recording.error("Failed to start recording")
                 return .failure(.unknown)
             }
 
-            recordingStartTime = .now
-            startLevelMonitoring()
+            let handle = RecordingHandle()
+            live[handle] = LiveRecording(
+                url: audioFile,
+                recorder: recorder,
+                startTime: .now,
+                levelMeter: meterLevels(of: handle, recorder: recorder),
+                previousDefaultInputDevice: previousDefaultInputDevice
+            )
+            newest = handle
             Logger.recording.info("Recording started: \(audioFile.lastPathComponent)")
-            return .success(())
+            return .success(handle)
         } catch {
             Logger.recording.error("Recording setup failed: \(error)")
             return .failure(.unknown)
         }
     }
 
-    func stopRecording() -> URL? {
-        #if DEBUG
-        if testRecordingURL != nil {
-            return stopTestRecording()
+    func stop(_ handle: RecordingHandle) -> URL? {
+        guard let recording = live.removeValue(forKey: handle) else { return nil }
+
+        recording.recorder?.stop()
+        recording.levelMeter?.cancel()
+        if let previousDevice = recording.previousDefaultInputDevice {
+            Self.setSystemDefaultInputDevice(previousDevice)
+            Logger.recording.info("Restored previous system input device")
         }
-        #endif
-
-        guard let recorder = audioRecorder else { return nil }
-
-        let url = recorder.url
-        recorder.stop()
-        stopLevelMonitoring()
-        restorePreviousInputDevice()
-
-        let wasShort = recordingStartTime.map { $0.duration(to: .now) < Self.minimumRecordingDuration } ?? false
-
-        audioLevels = Array(repeating: 0, count: Self.levelSampleCount)
-        audioRecorder = nil
-        recordingStartTime = nil
-
-        if wasShort {
-            padToMinimumDuration(fileURL: url)
+        if newest == handle {
+            newest = nil
+            audioLevels = Array(repeating: 0, count: Self.levelSampleCount)
         }
-        Logger.recording.info("Recording stopped: \(url.lastPathComponent)")
-        return url
+
+        if recording.recorder != nil, recording.startTime.duration(to: .now) < Self.minimumRecordingDuration {
+            padToMinimumDuration(fileURL: recording.url)
+        }
+        Logger.recording.info("Recording stopped: \(recording.url.lastPathComponent)")
+        return recording.url
     }
 
     // MARK: - Silence Padding
@@ -206,34 +212,35 @@ final class AudioRecorder: AudioRecording {
         }
     }
 
-    private func startLevelMonitoring() {
-        levelTimer = Timer.scheduledTimer(withTimeInterval: Self.levelTimerInterval, repeats: true) { [weak self] _ in
-            guard let self, let recorder = self.audioRecorder, recorder.isRecording else { return }
-            recorder.updateMeters()
-            let averagePower = recorder.averagePower(forChannel: 0)
-            let linear = max(0.0, (averagePower + Self.decibelFloor) / Self.decibelFloor)
-            // Square root curve expands the speech range (~0.4–0.8 linear)
-            // into a wider visual range, making the waveform more responsive
-            let curved = sqrt(linear)
-            // Fast attack, quick decay: jump to new level immediately when louder,
-            // but decay exponentially when quieter so bars drop fast after speech
-            let previous = self.audioLevels.last ?? 0
-            let smoothed = curved >= previous ? curved : previous * Self.levelDecayFactor + curved * (1 - Self.levelDecayFactor)
-            self.audioLevels.removeFirst()
-            self.audioLevels.append(smoothed)
+    /// Feeds the waveform while this recording is the newest one. Ends when
+    /// the recording stops or the recorder is gone.
+    private func meterLevels(of handle: RecordingHandle, recorder: AVAudioRecorder) -> Task<Void, Never> {
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.levelSampleInterval)
+                guard let self else { return }
+                guard self.newest == handle, recorder.isRecording else { continue }
+                recorder.updateMeters()
+                let averagePower = recorder.averagePower(forChannel: 0)
+                let linear = max(0.0, (averagePower + Self.decibelFloor) / Self.decibelFloor)
+                // Square root curve expands the speech range (~0.4–0.8 linear)
+                // into a wider visual range, making the waveform more responsive
+                let curved = sqrt(linear)
+                // Fast attack, quick decay: jump to new level immediately when louder,
+                // but decay exponentially when quieter so bars drop fast after speech
+                let previous = self.audioLevels.last ?? 0
+                let smoothed = curved >= previous ? curved : previous * Self.levelDecayFactor + curved * (1 - Self.levelDecayFactor)
+                self.audioLevels.removeFirst()
+                self.audioLevels.append(smoothed)
+            }
         }
-    }
-
-    private func stopLevelMonitoring() {
-        levelTimer?.invalidate()
-        levelTimer = nil
     }
 
     // MARK: - Input Device Routing
 
     /// Resolves the UID, reads the current default, and switches the system default
     /// input device — all on a background thread. Returns the previous default so the
-    /// caller can stash it for `restorePreviousInputDevice()`. All CoreAudio property
+    /// caller can restore it when the recording stops. All CoreAudio property
     /// calls used here are thread-safe.
     private nonisolated static func routeToPreferredInputOffMain(deviceUID: String) async -> AudioDeviceID? {
         await Task.detached(priority: .userInitiated) {
@@ -249,14 +256,6 @@ final class AudioRecorder: AudioRecording {
             Logger.recording.info("Switched system input to preferred device (UID: \(deviceUID))")
             return currentDefault
         }.value
-    }
-
-    /// Restores the system default input device that was active before recording.
-    private func restorePreviousInputDevice() {
-        guard let previousDevice = previousDefaultInputDevice else { return }
-        Self.setSystemDefaultInputDevice(previousDevice)
-        previousDefaultInputDevice = nil
-        Logger.recording.info("Restored previous system input device")
     }
 
     private nonisolated static func getSystemDefaultInputDevice() -> AudioDeviceID {
@@ -295,32 +294,26 @@ final class AudioRecorder: AudioRecording {
     #if DEBUG
     // MARK: - Test Mode
 
-    private func startTestRecording(sourceURL: URL) -> Bool {
+    private func startTestRecording(sourceURL: URL) -> Result<RecordingHandle, RecordingStartFailure> {
         let tempDir = FileManager.default.temporaryDirectory
         let tempFile = tempDir.appendingPathComponent("vcdr_test_\(UUID().uuidString).wav")
         do {
             try FileManager.default.copyItem(at: sourceURL, to: tempFile)
         } catch {
             Logger.recording.error("Failed to copy test audio file: \(error)")
-            return false
+            return .failure(.unknown)
         }
-        testRecordingURL = tempFile
-        recordingStartTime = .now
+        let handle = RecordingHandle()
+        live[handle] = LiveRecording(
+            url: tempFile,
+            recorder: nil,
+            startTime: .now,
+            levelMeter: nil,
+            previousDefaultInputDevice: nil
+        )
+        newest = handle
         Logger.recording.info("Test recording started with: \(sourceURL.lastPathComponent)")
-        return true
-    }
-
-    private func stopTestRecording() -> URL? {
-        let url = testRecordingURL
-        testRecordingURL = nil
-        audioLevels = Array(repeating: 0, count: Self.levelSampleCount)
-        recordingStartTime = nil
-        Logger.recording.info("Test recording stopped")
-        return url
+        return .success(handle)
     }
     #endif
-
-    deinit {
-        levelTimer?.invalidate()
-    }
 }

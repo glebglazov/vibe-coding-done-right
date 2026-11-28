@@ -7,19 +7,17 @@ extension CaptureSession {
     /// starts a new run at once. The recording goes to the finalizer, which
     /// saves its verbatim words to History; the pill says so when it knows.
     func discardRecording() {
-        guard case .recording = status.phase else { return }
+        guard case .recording(let run) = state else { return }
 
-        let runState = run
-        let audioURL = audio.stopRecording()
+        let audioURL = run.stopRecording()
         let mode = settings.activeMode
         let effective = effectiveTranscription
 
         preparationNarrationTask?.cancel()
         preparationNarrationTask = nil
         recordingStartInstant = nil
-        setStatus(.idle)
+        transition(to: .idle)
         Task { await media.resumeIfNeeded() }
-        endRun()
         overrides.clearAll()
         immediateActionTask?.cancel()
         immediateActionTask = nil
@@ -27,13 +25,16 @@ extension CaptureSession {
         emit(.discarded, finalText: nil, destinationID: nil, historyConversationID: nil)
         Logger.app.info("Recording discarded")
 
-        guard let audioURL, let runState else {
+        guard let audioURL else {
             indicator.showDiscarded(savedToHistory: false)
             return
         }
 
+        // The Mode may have changed since the recording started, to one whose
+        // model nothing has prepared; the save waits for that model.
+        prepareTranscription(effective.model)
         let capture = DiscardedCapture(
-            conversationID: runState.conversationID,
+            conversationID: run.conversationID,
             audioURL: audioURL,
             provider: resolveTranscription(effective.model),
             transcriptionSettings: effective.settings,
@@ -43,7 +44,7 @@ extension CaptureSession {
         let finalization = discardedCaptures.finalize(capture)
         Task { @MainActor [weak self] in
             let outcome = await finalization.value
-            self?.announce(outcome)
+            self?.announce(outcome, of: run)
         }
     }
 
@@ -61,8 +62,8 @@ extension CaptureSession {
 
     /// A run started since the Discard owns the pill, so the outcome of the
     /// old one is not shown over it.
-    private func announce(_ outcome: DiscardOutcome) {
-        guard case .idle = status.phase else { return }
+    private func announce(_ outcome: DiscardOutcome, of run: CaptureRun) {
+        guard case .idle = state, latestRun === run else { return }
         switch outcome {
         case .saved: indicator.showDiscarded(savedToHistory: true)
         case .nothingSaved: indicator.showDiscarded(savedToHistory: false)

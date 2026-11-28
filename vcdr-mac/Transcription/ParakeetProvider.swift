@@ -159,6 +159,8 @@ actor ParakeetProvider: TranscriptionProvider {
                 var decoderState = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
                 let result = try await asr.transcribe(audioFileURL, decoderState: &decoderState)
                 return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            } catch let cancellation as CancellationError {
+                throw cancellation
             } catch {
                 throw TranscriptionError.transcriptionFailed(error.localizedDescription)
             }
