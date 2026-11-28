@@ -106,6 +106,9 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
             Logger.recording.error("No converter from \(format) to the recording format")
             return nil
         }
+        // Mixes every input channel into the mono file, instead of keeping
+        // channel 1, which may be silent on a multi-channel device.
+        converter.downmix = true
         state.converter = converter
         return converter
     }
