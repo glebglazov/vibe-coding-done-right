@@ -1,7 +1,7 @@
 import CoreAudio
 
 /// Shared CoreAudio utilities used by AudioRecorder and InputLevelMonitor.
-enum CoreAudioHelpers {
+nonisolated enum CoreAudioHelpers {
     /// Translates an AVCaptureDevice uniqueID to a CoreAudio AudioDeviceID.
     static func deviceID(forUID uid: String) -> AudioDeviceID? {
         var deviceID = AudioDeviceID(0)
