@@ -70,12 +70,9 @@ extension CaptureSession {
                 return
             }
             processingTask = nil
-            if error is CancellationError {
-                Logger.app.info("Processing task cancelled")
-                return
-            }
-            transition(to: .error(error.localizedDescription))
-            panel.setError(error.localizedDescription)
+            let message = error is CancellationError ? Self.interruptedTranscriptionMessage : error.localizedDescription
+            transition(to: .error(message))
+            panel.setError(message)
             scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
             emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
             Logger.app.error("Pipeline failed: \(error)")
