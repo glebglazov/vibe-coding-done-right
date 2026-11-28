@@ -86,7 +86,6 @@ struct RecordFileExportTests {
         let filename = ConversationFileArchive.snapshotFilename(id: id, createdAt: start)
         database.save(conversation(id, output: "first", at: start), filename: filename)
 
-        // A drain reads the first version; the user edits before it marks it.
         let inFlight = database.pendingExports()
         database.save(conversation(id, output: "edited", at: start.addingTimeInterval(1)), filename: filename)
         inFlight.forEach(database.markExported)
@@ -107,7 +106,6 @@ struct RecordFileExportTests {
         let start = Date()
         database.delete(id: id, deletedAt: start)
         let inFlight = database.pendingExports()
-        // Another device brought the conversation back, and the user deleted it again.
         database.delete(id: id, deletedAt: start.addingTimeInterval(1))
         inFlight.forEach(database.markExported)
 

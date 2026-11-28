@@ -50,7 +50,7 @@ nonisolated enum ChildProcess {
                 try await Task.sleep(for: timeLimit)
                 return nil
             }
-            // Whichever comes second is cancelled: a late program is ended.
+            // Cancelling the loser ends a program that ran past its limit.
             defer { group.cancelAll() }
             guard let termination = try await group.next() ?? nil else {
                 throw TimeLimitExceeded()

@@ -72,9 +72,7 @@ extension CaptureSession {
             panel.setCursorContextAvailable(isAvailable)
         }
 
-        // Pause media in the background now that audio is capturing. The run
-        // holds the pause, and its resume waits for the pause to finish, so a
-        // very short recording can't race pause and resume.
+        // The run holds the pause; its resume waits for the pause to finish.
         if settings.audioSettings.pauseMediaDuringRecording {
             run.own(media.pauseIfNeeded())
         }
@@ -82,7 +80,6 @@ extension CaptureSession {
         // Notify delegate that recording started
         delegate?.captureSessionDidStartRecording(self)
 
-        // A stop pressed in "Starting…" had no recording to stop until now.
         if run.pendingStop {
             stopRecordingAndTranscribe()
         }

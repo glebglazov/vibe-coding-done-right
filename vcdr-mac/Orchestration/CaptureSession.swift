@@ -220,7 +220,6 @@ final class CaptureSession {
 
     // MARK: - Run state
 
-    /// Written only by `transition(to:)`; `status` is derived from it.
     @ObservationIgnored private(set) var state: State = .idle
 
     /// The run started last, so a Discard's late outcome can tell whether a

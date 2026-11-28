@@ -68,8 +68,7 @@ extension CaptureSession {
 
             await runWithTextProcessor(input: input, run: run)
         } catch {
-            // A run that has ended owns nothing here any more, not even
-            // `processingTask`: a newer run may hold it.
+            // An ended run must not clear a newer run's `processingTask`.
             guard isCurrent(run) else {
                 Logger.app.info("Processing of an ended run stopped: \(error)")
                 return

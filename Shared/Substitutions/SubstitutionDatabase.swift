@@ -20,9 +20,7 @@ nonisolated final class SubstitutionDatabase: Sendable {
     /// across launches, so an edit made while iCloud was unavailable still
     /// reaches the container later.
     ///
-    /// Each carries the Merge Stamp of the version it read, which is what
-    /// `markExported` checks. `mergeStamp` is the column's exact value: the
-    /// payload's own `lastUpdated` went through JSON and may have lost precision.
+    /// Same as `ConversationDatabase`'s drain items.
     enum PendingExport: Sendable {
         case entry(Substitution, mergeStamp: TimeInterval)
         case tombstone(id: UUID, deletedAt: Date)
