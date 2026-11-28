@@ -52,7 +52,7 @@ struct CaptureSessionCancelHotkeyTests {
     func audioStartFailureReleasesTheClaim() async {
         let env = CaptureSessionTestEnvironment()
         defer { env.cleanup() }
-        env.audioRecorder.testStartFailure = .unknown
+        env.audioRecorder.startFailure = .unknown
 
         env.session.toggle()
         #expect(await env.waitForPhase { phase in
@@ -74,7 +74,7 @@ struct CaptureSessionCancelHotkeyTests {
 
         // Take the recording out from under the session, the way a recorder that
         // captured nothing would leave it.
-        _ = env.audioRecorder.stopRecording()
+        env.audioRecorder.dropRecordings()
 
         env.session.toggle()
         #expect(await env.waitForPhase { phase in

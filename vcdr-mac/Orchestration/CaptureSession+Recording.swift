@@ -96,7 +96,7 @@ extension CaptureSession {
         let bundleID = frontmostApp?.bundleIdentifier
         let pid = frontmostApp?.processIdentifier
         run?.cursorContextTask = Task.detached { [weak self] in
-            let cursorContext = reader.read(bundleIdentifier: bundleID, pid: pid)
+            let cursorContext = await reader.read(bundleIdentifier: bundleID, pid: pid)
 
             await MainActor.run {
                 self?.run?.cursorContext = cursorContext

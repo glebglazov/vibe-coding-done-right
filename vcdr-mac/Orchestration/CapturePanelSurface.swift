@@ -10,7 +10,7 @@ struct PanelShowConfig {
     let displayedTurn: DisplayedTurn?
     let outputDestinations: [OutputDestination]
     let initialAppName: String?
-    let audioRecorder: AudioRecorder?
+    let audioRecorder: (any AudioRecording)?
     let minimized: Bool
 }
 

@@ -42,6 +42,13 @@ final class MockTranscriptionProvider: TranscriptionProvider {
     private(set) var receivedSettings: TranscriptionModelSettings?
     /// The Spelling Hints the last transcription was handed.
     private(set) var receivedSpellingHints: SpellingHints?
+    /// The audio file the last transcription was handed.
+    private(set) var receivedAudioFileURL: URL?
+
+    /// Holds each transcription open until `releaseTranscriptions(throwing:)`,
+    /// the seam a test uses to act while a decode is in flight.
+    private var holdsTranscriptionsOpen: Bool
+    private var heldTranscriptions: [CheckedContinuation<Void, Error>] = []
 
     private(set) var initPhase: ModelPreparationPhase
 
@@ -61,8 +68,10 @@ final class MockTranscriptionProvider: TranscriptionProvider {
         installedDirectory: URL = FileManager.default.temporaryDirectory
             .appending(path: "vcdr-mock-model-\(UUID().uuidString)"),
         holdsPreparationOpen: Bool = false,
+        holdsTranscriptionsOpen: Bool = false,
         preparationQueue: ModelPreparationQueue = ModelPreparationQueue()
     ) {
+        self.holdsTranscriptionsOpen = holdsTranscriptionsOpen
         self.preparationQueue = preparationQueue
         self.model = model
         self.installedDirectory = installedDirectory
@@ -85,6 +94,16 @@ final class MockTranscriptionProvider: TranscriptionProvider {
     func fail(_ failure: PreparationFailure) {
         mockIsReady = false
         initPhase = .failed(failure)
+    }
+
+    /// Lets every held transcription finish, with `error` when given, and
+    /// stops holding the ones after.
+    func releaseTranscriptions(throwing error: Error? = nil) {
+        holdsTranscriptionsOpen = false
+        for held in heldTranscriptions {
+            if let error { held.resume(throwing: error) } else { held.resume() }
+        }
+        heldTranscriptions = []
     }
 
     func stopFailing() {
@@ -160,6 +179,10 @@ final class MockTranscriptionProvider: TranscriptionProvider {
         transcribeCallCount += 1
         receivedSettings = settings
         receivedSpellingHints = spellingHints
+        receivedAudioFileURL = audioFileURL
+        if holdsTranscriptionsOpen {
+            try await withCheckedThrowingContinuation { heldTranscriptions.append($0) }
+        }
         if let error = mockTranscribeError {
             throw error
         }

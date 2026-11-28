@@ -158,7 +158,7 @@ struct CaptureSessionRecordingStartFailureTests {
         defer { env.cleanup() }
         // No real TCC grant required: the seam fails the start the same way a
         // denied AVCaptureDevice authorization would, without touching it.
-        env.audioRecorder.testStartFailure = .microphonePermissionDenied
+        env.audioRecorder.startFailure = .microphonePermissionDenied
 
         env.session.toggle()
 
@@ -177,7 +177,7 @@ struct CaptureSessionRecordingStartFailureTests {
     func nonPermissionFailureStaysTruthful() async {
         let env = CaptureSessionTestEnvironment()
         defer { env.cleanup() }
-        env.audioRecorder.testStartFailure = .unknown
+        env.audioRecorder.startFailure = .unknown
 
         env.session.toggle()
 

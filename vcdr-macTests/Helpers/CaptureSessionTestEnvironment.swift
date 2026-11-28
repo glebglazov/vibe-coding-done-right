@@ -29,7 +29,7 @@ struct CaptureSessionTestEnvironment {
     /// Override may pin one nothing has loaded, and the run has to start that
     /// preparation rather than wait for one nobody began.
     let preparedModels: PreparedModels
-    let audioRecorder: AudioRecorder
+    let audioRecorder: FakeAudioRecorder
     let textProcessor: TextProcessor
     let hotkeyRegistry: FakeHotkeyRegistry
     /// What the session actually claims through, so a test can suspend every
@@ -48,7 +48,8 @@ struct CaptureSessionTestEnvironment {
         testAudioFileName: String = "short.wav",
         aiResults: [Result<String, Error>] = [],
         modePreview: Bool = false,
-        modeProcessing: ProcessingType = .none
+        modeProcessing: ProcessingType = .none,
+        cursorContextReader: any CursorContextReading = CursorContextReader()
     ) {
         self.mockProvider = mockProvider
         self.alternateProvider = alternateProvider
@@ -82,15 +83,12 @@ struct CaptureSessionTestEnvironment {
         settings.setAPIKey("test-key", for: .anthropic)
         self.settings = settings
 
-        let audioRecorder = AudioRecorder()
-        #if DEBUG
         let audioDir = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // Helpers/
             .deletingLastPathComponent() // vcdr-macTests/
             .deletingLastPathComponent() // project root
             .appendingPathComponent("TestAudio")
-        audioRecorder.testAudioFileURL = audioDir.appendingPathComponent(testAudioFileName)
-        #endif
+        let audioRecorder = FakeAudioRecorder(sourceURL: audioDir.appendingPathComponent(testAudioFileName))
         self.audioRecorder = audioRecorder
 
         let historyDir = FileManager.default.temporaryDirectory
@@ -139,7 +137,7 @@ struct CaptureSessionTestEnvironment {
                 hotkeyRegistry: suspendableRegistry,
                 audio: audioRecorder,
                 media: MediaPlaybackController(),
-                cursorContextReader: CursorContextReader(),
+                cursorContextReader: cursorContextReader,
                 indicator: recordingIndicator,
                 panel: fakePanel,
                 textProcessor: textProcessor,

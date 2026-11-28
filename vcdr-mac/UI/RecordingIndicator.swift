@@ -44,7 +44,7 @@ final class RecordingIndicatorPanel {
     private let phaseState = IndicatorPhaseState()
     private let settings: AppSettings
     private let overrides: SessionOverrides
-    private let audioRecorder: AudioRecorder
+    private let audioRecorder: any AudioRecording
     /// Stored top offset for positioning below the output panel during follow-ups.
     /// Used by showCancelled() so the cancelled indicator appears in the same spot.
     private var currentTopOffset: CGFloat = 0
@@ -52,7 +52,7 @@ final class RecordingIndicatorPanel {
 
     var isVisible: Bool { panel != nil }
 
-    init(settings: AppSettings, overrides: SessionOverrides, audioRecorder: AudioRecorder) {
+    init(settings: AppSettings, overrides: SessionOverrides, audioRecorder: any AudioRecording) {
         self.settings = settings
         self.overrides = overrides
         self.audioRecorder = audioRecorder

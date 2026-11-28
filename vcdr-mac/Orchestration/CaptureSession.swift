@@ -124,9 +124,9 @@ final class CaptureSession {
         let prepareTranscription: @MainActor @Sendable (TranscriptionModel) -> Void
         /// Hands out the claims this session holds on its key combinations.
         let hotkeyRegistry: any HotkeyRegistry
-        let audio: AudioRecorder
+        let audio: any AudioRecording
         let media: MediaPlaybackController
-        let cursorContextReader: CursorContextReader
+        let cursorContextReader: any CursorContextReading
         let indicator: RecordingIndicatorPanel
         let panel: any CapturePanelSurface
         let textProcessor: TextProcessor
@@ -179,9 +179,9 @@ final class CaptureSession {
         resolveTranscription(effectiveTranscription.model)
     }
     let hotkeyRegistry: any HotkeyRegistry
-    let audio: AudioRecorder
+    let audio: any AudioRecording
     let media: MediaPlaybackController
-    let cursorContextReader: CursorContextReader
+    let cursorContextReader: any CursorContextReading
     let indicator: RecordingIndicatorPanel
     let panel: any CapturePanelSurface
     let textProcessor: TextProcessor

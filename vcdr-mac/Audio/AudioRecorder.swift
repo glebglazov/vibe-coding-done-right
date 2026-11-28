@@ -23,8 +23,7 @@ enum RecordingStartFailure: Error, Equatable {
 
 @MainActor
 @Observable
-final class AudioRecorder {
-    private(set) var isRecording = false
+final class AudioRecorder: AudioRecording {
     /// Rolling buffer of recent audio level samples (0.0–1.0), one per meter tick.
     /// Oldest sample at index 0, newest at the end. Used by the waveform visualizer
     /// so each bar reflects a different point in time.
@@ -39,10 +38,6 @@ final class AudioRecorder {
     #if DEBUG
     /// When set, startRecording() copies this file instead of using the real microphone.
     var testAudioFileURL: URL?
-    /// When set, startRecording() fails immediately with this reason instead of
-    /// touching AVCaptureDevice — lets tests exercise a failed start (including
-    /// permission denial) without a real TCC grant in the test host.
-    var testStartFailure: RecordingStartFailure?
     private var testRecordingURL: URL?
     #endif
 
@@ -94,11 +89,8 @@ final class AudioRecorder {
     /// default input device to that device so AVAudioRecorder uses it instead of
     /// whatever macOS auto-selected (which may be a Bluetooth mic, triggering
     /// the A2DP→HFP codec switch and degrading output quality).
-    func startRecording(deviceUID: String? = nil) async -> Result<Void, RecordingStartFailure> {
+    func startRecording(deviceUID: String?) async -> Result<Void, RecordingStartFailure> {
         #if DEBUG
-        if let failure = testStartFailure {
-            return .failure(failure)
-        }
         if let testURL = testAudioFileURL {
             return startTestRecording(sourceURL: testURL) ? .success(()) : .failure(.unknown)
         }
@@ -141,7 +133,6 @@ final class AudioRecorder {
                 return .failure(.unknown)
             }
 
-            isRecording = true
             recordingStartTime = .now
             startLevelMonitoring()
             Logger.recording.info("Recording started: \(audioFile.lastPathComponent)")
@@ -168,7 +159,6 @@ final class AudioRecorder {
 
         let wasShort = recordingStartTime.map { $0.duration(to: .now) < Self.minimumRecordingDuration } ?? false
 
-        isRecording = false
         audioLevels = Array(repeating: 0, count: Self.levelSampleCount)
         audioRecorder = nil
         recordingStartTime = nil
@@ -315,7 +305,6 @@ final class AudioRecorder {
             return false
         }
         testRecordingURL = tempFile
-        isRecording = true
         recordingStartTime = .now
         Logger.recording.info("Test recording started with: \(sourceURL.lastPathComponent)")
         return true
@@ -324,7 +313,6 @@ final class AudioRecorder {
     private func stopTestRecording() -> URL? {
         let url = testRecordingURL
         testRecordingURL = nil
-        isRecording = false
         audioLevels = Array(repeating: 0, count: Self.levelSampleCount)
         recordingStartTime = nil
         Logger.recording.info("Test recording stopped")

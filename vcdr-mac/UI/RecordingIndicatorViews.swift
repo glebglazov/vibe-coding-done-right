@@ -144,7 +144,7 @@ struct RecordingIndicatorView: View {
     let phaseState: IndicatorPhaseState
     let settings: AppSettings
     let overrides: SessionOverrides
-    let audioRecorder: AudioRecorder
+    let audioRecorder: any AudioRecording
 
     var body: some View {
         VStack(spacing: Self.errorPillSpacing) {
