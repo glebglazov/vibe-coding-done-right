@@ -69,3 +69,10 @@ extension CaptureSession {
         }
     }
 }
+
+extension CaptureSession {
+
+    /// The app is about to quit. Returns when what the session holds may be
+    /// lost.
+    func endForTermination() async {}
+}
