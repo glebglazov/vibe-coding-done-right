@@ -14,10 +14,6 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
 
     /// Parakeet's native sample rate. Whisper resamples to the same rate.
     static let sampleRate: Double = 16000
-    /// FluidAudio's Parakeet refuses audio shorter than 0.3 s
-    /// (`ASRConstants.minimumAudioDurationSeconds`), so a shorter recording
-    /// is padded with silence to one second at 16 kHz.
-    static let minimumFrameCount: AVAudioFrameCount = 16000
     private static let channelCount: AVAudioChannelCount = 1
     private static let bitDepth = 16
     /// The meter maps this many decibels below full scale onto 0–1, the
@@ -80,8 +76,8 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
         }
     }
 
-    /// Writes what the converter still holds, pads a short recording, and
-    /// closes the file. Later calls change nothing.
+    /// Writes what the converter still holds and closes the file. Later
+    /// calls change nothing.
     func finish() {
         lock.withLock {
             guard let file = state.file else { return }
@@ -91,7 +87,6 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
                     return nil
                 }
             }
-            padToMinimumLength()
             file.close()
             state.file = nil
             logSummary()
@@ -157,17 +152,6 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
             state.firstSoundDelay = delay
             Logger.recording.info("First sound \(delay) after the start, from \(source)")
         }
-    }
-
-    private func padToMinimumLength() {
-        let missing = AVAudioFramePosition(Self.minimumFrameCount) - state.framesWritten
-        guard missing > 0,
-              let silence = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: AVAudioFrameCount(missing))
-        else { return }
-        // A new PCM buffer is zero-filled, which is silence.
-        silence.frameLength = silence.frameCapacity
-        write(silence)
-        Logger.recording.info("Padded short recording to \(Self.minimumFrameCount) frames")
     }
 
     private func logSummary() {

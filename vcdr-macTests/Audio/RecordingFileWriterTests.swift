@@ -54,8 +54,8 @@ struct RecordingFileWriterTests {
         #expect(abs(frequency - Self.toneFrequency) <= Self.frequencyTolerance)
     }
 
-    @Test("A recording shorter than Parakeet accepts is padded to one second")
-    func shortRecordingIsPadded() throws {
+    @Test("A short recording is written at its own length")
+    func shortRecordingKeepsItsLength() throws {
         let url = Self.temporaryURL()
         defer { try? FileManager.default.removeItem(at: url) }
         let writer = try RecordingFileWriter(url: url, source: "test", startedAt: .now)
@@ -64,7 +64,8 @@ struct RecordingFileWriterTests {
         writer.finish()
 
         let file = try AVAudioFile(forReading: url)
-        #expect(file.length == AVAudioFramePosition(RecordingFileWriter.minimumFrameCount))
+        let expected = AVAudioFramePosition(Double(Self.framesPerBuffer) * file.fileFormat.sampleRate / Self.deviceRate)
+        #expect(abs(file.length - expected) <= Self.lengthTolerance)
     }
 
     @Test("The level rises for a loud buffer and drops for silence")

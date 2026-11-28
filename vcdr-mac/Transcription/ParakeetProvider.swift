@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import FluidAudio
 import OSLog
@@ -7,6 +8,10 @@ actor ParakeetProvider: TranscriptionProvider {
 
     /// The FluidAudio build `model` names.
     private static let version: AsrModelVersion = .ultra
+    private static let config = ASRConfig.default
+    /// Parakeet refuses audio shorter than
+    /// `ASRConstants.minimumAudioDurationSeconds`.
+    static let minimumSampleCount = ASRConstants.minimumRequiredSamples(forSampleRate: config.sampleRate)
 
     /// The queue every provider shares, so this model's preparation waits for
     /// another model's rather than competing with it for the neural engine.
@@ -125,7 +130,7 @@ actor ParakeetProvider: TranscriptionProvider {
             Logger.transcription.info("Model compilation completed in \(self.elapsedMs(since: compileStart))")
 
             let initStart = ContinuousClock.now
-            let manager = AsrManager(config: .default)
+            let manager = AsrManager(config: Self.config)
             try await manager.loadModels(models)
             Logger.transcription.info("ASR manager initialized in \(self.elapsedMs(since: initStart))")
 
@@ -164,7 +169,12 @@ actor ParakeetProvider: TranscriptionProvider {
                 // A fresh state per recording, so no decoder context from one
                 // transcript carries into the next.
                 var decoderState = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-                let result = try await asr.transcribe(audioFileURL, decoderState: &decoderState)
+                let result: ASRResult
+                if let padded = try Self.paddedSamples(ofShort: audioFileURL) {
+                    result = try await asr.transcribe(padded, decoderState: &decoderState)
+                } else {
+                    result = try await asr.transcribe(audioFileURL, decoderState: &decoderState)
+                }
                 return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
             } catch let cancellation as CancellationError {
                 throw cancellation
@@ -172,5 +182,15 @@ actor ParakeetProvider: TranscriptionProvider {
                 throw TranscriptionError.transcriptionFailed(error.localizedDescription)
             }
         }
+    }
+
+    /// The samples of a recording shorter than Parakeet accepts, padded with
+    /// silence to `minimumSampleCount`. Nil for one long enough as it is.
+    nonisolated static func paddedSamples(ofShort url: URL) throws -> [Float]? {
+        let file = try AVAudioFile(forReading: url)
+        let sampleCount = Double(file.length) * Double(config.sampleRate) / file.processingFormat.sampleRate
+        guard sampleCount < Double(minimumSampleCount) else { return nil }
+        let samples = try AudioConverter().resampleAudioFile(url)
+        return samples + Array(repeating: 0, count: max(0, minimumSampleCount - samples.count))
     }
 }
