@@ -116,16 +116,30 @@ enum VCDRLaunch {
             TestHostApp.main()
             return
         }
-        guard let lock = InstanceHandOver.claim(
+        switch InstanceHandOver.claim(
             lockURL: InstanceLock.defaultURL,
-            askToQuit: InstanceHandOver.askOtherInstancesToQuit
-        ) else {
-            Logger.app.error("Another VCDR did not quit; this one quits instead")
-            return
-        }
-        withExtendedLifetime(lock) {
+            askToQuit: InstanceHandOver.askOtherInstancesToQuit,
+            forceToQuit: InstanceHandOver.forceOtherInstancesToQuit
+        ) {
+        case .held(let lock):
+            withExtendedLifetime(lock) {
+                vcdrApp.main()
+            }
+        case .lockUnavailable:
             vcdrApp.main()
+        case .refused:
+            Logger.app.error("Another VCDR did not quit; this one quits instead")
+            explainRefusal()
         }
+    }
+
+    private static func explainRefusal() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Another VCDR is still running"
+        alert.informativeText = "It did not quit when asked. Quit it in Activity Monitor, then open VCDR again."
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 }
 

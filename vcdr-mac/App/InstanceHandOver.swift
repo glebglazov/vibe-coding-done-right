@@ -1,9 +1,20 @@
 import AppKit
 import OSLog
 
-/// The newest VCDR process wins: a launch that finds the lock held asks the
-/// running VCDR to quit, and waits for it to let go of the lock.
+/// The newest VCDR process wins: a launch asks every running VCDR to quit,
+/// and waits for the one holding the lock to let go of it.
 nonisolated enum InstanceHandOver {
+
+    /// How a launch stands once the running VCDR has had its chance to quit.
+    enum Claim {
+        /// This process holds the lock.
+        case held(InstanceLock)
+        /// The lock file cannot be opened, so no process can hold it. This
+        /// one runs without it.
+        case lockUnavailable
+        /// Another VCDR still holds the lock after it was forced to quit.
+        case refused
+    }
 
     // MARK: - Constants
 
@@ -11,48 +22,66 @@ nonisolated enum InstanceHandOver {
     /// `AppDelegate.terminationHandOffTimeLimit`, the time the running VCDR
     /// takes at most to save a recording it holds, so a quit that saves still
     /// hands over.
-    static let quitTimeLimit: Duration = .seconds(15)
-    static let lockPollingInterval: Duration = .milliseconds(100)
+    static let quitTimeLimit: TimeInterval = 15
+    /// How long a launch waits for a VCDR it forced to quit to let go.
+    static let forcedQuitTimeLimit: TimeInterval = 2
+    static let lockPollingInterval: TimeInterval = 0.1
 
-    /// Takes `lockURL`. When another process holds it, calls `askToQuit` once
-    /// and waits up to `timeLimit` for the lock to come free. Nil when it never
-    /// does. Blocks the calling thread: it runs before the app has a window or
-    /// a run loop that could stall.
+    /// Takes `lockURL`. Calls `askToQuit` once, then waits up to `timeLimit`
+    /// for the lock; a holder still there is forced to quit, and waited for
+    /// up to `forcedTimeLimit`. Blocks the calling thread: it runs before the
+    /// app has a window or a run loop that could stall.
     static func claim(
         lockURL: URL,
         askToQuit: () -> Void,
-        timeLimit: Duration = quitTimeLimit,
-        pollingInterval: Duration = lockPollingInterval
-    ) -> InstanceLock? {
-        if let lock = InstanceLock.tryAcquire(at: lockURL) { return lock }
-
-        Logger.app.info("Another VCDR is running; asking it to quit")
+        forceToQuit: () -> Void,
+        timeLimit: TimeInterval = quitTimeLimit,
+        forcedTimeLimit: TimeInterval = forcedQuitTimeLimit,
+        pollingInterval: TimeInterval = lockPollingInterval
+    ) -> Claim {
+        if case .acquired(let lock) = InstanceLock.tryAcquire(at: lockURL) { return .held(lock) }
         askToQuit()
-        let deadline = ContinuousClock.now + timeLimit
-        while ContinuousClock.now < deadline {
-            Thread.sleep(forTimeInterval: pollingInterval.timeInterval)
-            if let lock = InstanceLock.tryAcquire(at: lockURL) { return lock }
+        let deadline = Date(timeIntervalSinceNow: timeLimit)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: pollingInterval)
+            if case .acquired(let lock) = InstanceLock.tryAcquire(at: lockURL) { return .held(lock) }
         }
-        return InstanceLock.tryAcquire(at: lockURL)
+        return .refused
     }
 
     /// Asks every other running app with this app's bundle ID to quit.
     static func askOtherInstancesToQuit() {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return }
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-        where app.processIdentifier != ownPID {
+        for app in otherInstances {
+            Logger.app.info("Asking the VCDR with process \(app.processIdentifier) to quit")
             app.terminate()
         }
     }
-}
 
-private extension Duration {
-    nonisolated static let attosecondsPerSecond: Double = 1e18
+    /// Quits every other running app with this app's bundle ID at once.
+    static func forceOtherInstancesToQuit() {
+        otherInstances.forEach { $0.forceTerminate() }
+    }
 
-    /// `Thread.sleep` takes seconds.
-    nonisolated var timeInterval: TimeInterval {
-        let (seconds, attoseconds) = components
-        return TimeInterval(seconds) + TimeInterval(attoseconds) / Self.attosecondsPerSecond
+    private static var otherInstances: [NSRunningApplication] {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return [] }
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .filter { $0.processIdentifier != ownPID }
+    }
+
+    /// Nil when the lock is still busy at `deadline`.
+    private static func waitForLock(at url: URL, until deadline: Date, pollingInterval: TimeInterval) -> Claim? {
+        while true {
+            switch InstanceLock.tryAcquire(at: url) {
+            case .acquired(let lock):
+                return .held(lock)
+            case .unavailable(let error):
+                Logger.app.error("Cannot open the instance lock (\(String(cString: strerror(error)))); running without it")
+                return .lockUnavailable
+            case .busy:
+                guard Date() < deadline else { return nil }
+                Thread.sleep(until: min(Date(timeIntervalSinceNow: pollingInterval), deadline))
+            }
+        }
     }
 }

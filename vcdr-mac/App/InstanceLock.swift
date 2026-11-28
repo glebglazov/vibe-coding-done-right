@@ -24,24 +24,35 @@ nonisolated final class InstanceLock {
         close(descriptor)
     }
 
-    /// Takes the lock, or returns nil at once when another open of the file
-    /// holds it, in this process or in another one.
-    static func tryAcquire(at url: URL) -> InstanceLock? {
+    /// What one try to take the lock found.
+    enum Acquisition {
+        case acquired(InstanceLock)
+        /// Another open of the file holds the lock, in this process or in
+        /// another one.
+        case busy
+        /// The file cannot be opened or locked, for the reason `errno` names.
+        case unavailable(errno: Int32)
+    }
+
+    /// Takes the lock, or says at once why not.
+    static func tryAcquire(at url: URL) -> Acquisition {
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
         // O_CLOEXEC: a process this one starts must not inherit the
         // descriptor, or the lock would outlive this process.
-        let descriptor = url.withUnsafeFileSystemRepresentation { path -> CInt in
-            guard let path else { return -1 }
-            return open(path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
+        let (descriptor, openError) = url.withUnsafeFileSystemRepresentation { path -> (CInt, Int32) in
+            guard let path else { return (-1, EINVAL) }
+            let descriptor = open(path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
+            return (descriptor, errno)
         }
-        guard descriptor >= 0 else { return nil }
+        guard descriptor >= 0 else { return .unavailable(errno: openError) }
         guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            let lockError = errno
             close(descriptor)
-            return nil
+            return lockError == EWOULDBLOCK ? .busy : .unavailable(errno: lockError)
         }
-        return InstanceLock(descriptor: descriptor)
+        return .acquired(InstanceLock(descriptor: descriptor))
     }
 }
