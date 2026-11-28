@@ -72,12 +72,19 @@ extension CaptureSession {
 
 extension CaptureSession {
 
-    /// The app is about to quit. A recording ends as a Discard, so its words
-    /// still reach History; this returns once every Discard so far is saved
-    /// or dropped, and the process may go.
+    /// The app is about to quit. A recording ends as a Discard; a run past
+    /// its recording finishes; a preview is saved as dismissed. Every way,
+    /// the words reach History. Returns once they have, and every Discard so
+    /// far is saved or dropped, so the process may go. The app bounds the
+    /// wait with `AppDelegate.terminationHandOffTimeLimit`.
     func endForTermination() async {
         if case .recording = state {
             discardRecording()
+        }
+        await processingTask?.value
+        await immediateActionTask?.value
+        if case .awaitingPreview = state {
+            dismissOverlay()
         }
         await discardedCaptures.awaitFinalizations()
     }
