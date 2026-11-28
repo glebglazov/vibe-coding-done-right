@@ -29,8 +29,12 @@ nonisolated final class ConversationDatabase: Sendable {
     /// out and marks them exported; until then the database remembers them
     /// across launches, so a record written while iCloud was unavailable still
     /// reaches the container later.
+    ///
+    /// Each carries the Merge Stamp of the version it read, which is what
+    /// `markExported` checks. `mergeStamp` is the column's exact value: the
+    /// payload's own `lastUpdated` went through JSON at millisecond precision.
     enum PendingExport: Sendable {
-        case record(Conversation, filename: String)
+        case record(Conversation, filename: String, mergeStamp: TimeInterval)
         case tombstone(id: UUID, deletedAt: Date)
     }
 
@@ -263,11 +267,11 @@ nonisolated final class ConversationDatabase: Sendable {
 
     func pendingExports() -> [PendingExport] {
         let records = read(
-            "SELECT payload, captured_at, record_filename FROM conversations WHERE exported = 0",
+            "SELECT payload, captured_at, record_filename, last_updated FROM conversations WHERE exported = 0",
             []
         ) { row -> PendingExport? in
             guard let conversation = decodeStamped(row), let filename = row.text(2) else { return nil }
-            return .record(conversation, filename: filename)
+            return .record(conversation, filename: filename, mergeStamp: row.double(3))
         }
         let tombstones = read(
             "SELECT id, deleted_at FROM conversation_tombstones WHERE exported = 0",
@@ -282,17 +286,20 @@ nonisolated final class ConversationDatabase: Sendable {
         return (records + tombstones).compactMap { $0 }
     }
 
+    /// Marks the version the drain wrote, and only that version. An edit or a
+    /// newer delete that landed while the drain wrote has another Merge Stamp,
+    /// so it keeps owing its Record File and the next drain writes it.
     func markExported(_ export: PendingExport) {
         switch export {
-        case .record(let conversation, _):
+        case .record(let conversation, _, let mergeStamp):
             write(
-                "UPDATE conversations SET exported = 1 WHERE id = ?",
-                [.text(conversation.id.uuidString)]
+                "UPDATE conversations SET exported = 1 WHERE id = ? AND last_updated = ?",
+                [.text(conversation.id.uuidString), .double(mergeStamp)]
             )
-        case .tombstone(let id, _):
+        case .tombstone(let id, let deletedAt):
             write(
-                "UPDATE conversation_tombstones SET exported = 1 WHERE id = ?",
-                [.text(id.uuidString)]
+                "UPDATE conversation_tombstones SET exported = 1 WHERE id = ? AND deleted_at = ?",
+                [.text(id.uuidString), .double(deletedAt.timeIntervalSinceReferenceDate)]
             )
         }
     }

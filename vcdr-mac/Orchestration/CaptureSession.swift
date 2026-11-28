@@ -124,9 +124,9 @@ final class CaptureSession {
         let prepareTranscription: @MainActor @Sendable (TranscriptionModel) -> Void
         /// Hands out the claims this session holds on its key combinations.
         let hotkeyRegistry: any HotkeyRegistry
-        let audio: AudioRecorder
+        let audio: any AudioRecording
         let media: MediaPlaybackController
-        let cursorContextReader: CursorContextReader
+        let cursorContextReader: any CursorContextReading
         let indicator: RecordingIndicatorPanel
         let panel: any CapturePanelSurface
         let textProcessor: TextProcessor
@@ -158,6 +158,9 @@ final class CaptureSession {
     /// faster than this would only repeat the line already on screen.
     static let preparationNoticeInterval: Duration = .seconds(1)
     static let modelReadinessPollingInterval: Duration = .milliseconds(100)
+    static let noAudioMessage = "No audio recorded"
+    static let microphoneLostMessage = "The microphone stopped. Transcribing what it heard."
+    static let interruptedTranscriptionMessage = "Transcription stopped before it finished. Try again."
 
     // MARK: - Injected state (stored for internal use)
 
@@ -179,9 +182,9 @@ final class CaptureSession {
         resolveTranscription(effectiveTranscription.model)
     }
     let hotkeyRegistry: any HotkeyRegistry
-    let audio: AudioRecorder
+    let audio: any AudioRecording
     let media: MediaPlaybackController
-    let cursorContextReader: CursorContextReader
+    let cursorContextReader: any CursorContextReading
     let indicator: RecordingIndicatorPanel
     let panel: any CapturePanelSurface
     let textProcessor: TextProcessor
@@ -193,12 +196,7 @@ final class CaptureSession {
 
     // MARK: - Public observable
 
-    private(set) var status: Status = Status(
-        phase: .idle,
-        statusText: "Ready",
-        menuBarIcon: "waveform.circle",
-        canToggle: true
-    )
+    private(set) var status = Status(phase: .idle)
 
     // MARK: - Hotkeys (owned internally)
 
@@ -220,21 +218,13 @@ final class CaptureSession {
     /// from the phase in `setupDestinationHotkeys` and nowhere else.
     @ObservationIgnored let destinationHotkey: DestinationHotkeyManager
 
-    // MARK: - Per-run state (cleared on terminal transitions)
+    // MARK: - Run state
 
-    struct RunState {
-        var previousActiveApp: NSRunningApplication?
-        /// The Cursor Context read, which finishes after recording starts.
-        var cursorContextTask: Task<Void, Never>?
-        var cursorContext: CursorContext?
-        var destinationOverrideID: UUID?
-        var hadDestinationOverride: Bool = false
-        var conversationID: UUID = UUID()
-        /// Observer for app activation changes during recording
-        var appSwitchObserver: NSObjectProtocol?
-    }
+    @ObservationIgnored private(set) var state: State = .idle
 
-    @ObservationIgnored var run: RunState?
+    /// The run started last, so a Discard's late outcome can tell whether a
+    /// newer run owns the pill.
+    @ObservationIgnored private(set) weak var latestRun: CaptureRun?
 
     /// Opaque handle from TextProcessor — stored while awaiting preview confirmation.
     @ObservationIgnored var pendingPreview: PreviewHandle?
@@ -286,6 +276,7 @@ final class CaptureSession {
         self.destinationHotkey = DestinationHotkeyManager(registry: deps.hotkeyRegistry)
         wirePanelCallbacks()
         wireDestinationHotkeys()
+        audio.onRecordingLost = { [weak self] in self?.recordingLost($0) }
         observeHotkeySettings()
         // Claiming a combination needs no Accessibility grant, so the toggle is
         // live from launch rather than from whenever the grant arrives.
@@ -313,8 +304,9 @@ final class CaptureSession {
     /// Global toggle hotkey entry point. Behavior depends on current phase:
     /// - `.idle` / `.error`         → start recording
     /// - `.recording`               → stop and transcribe
+    /// - `.preparingToRecord`       → stop once the recording has started
     /// - `.awaitingPreview`         → confirm preview with default destination
-    /// - other transient phases     → no-op (may emit a reject buzz)
+    /// - `.transcribing`/`.executing` → reject buzz
     func toggle() {
         switch status.phase {
         case .idle, .error:
@@ -323,7 +315,9 @@ final class CaptureSession {
             stopRecordingAndTranscribe()
         case .awaitingPreview:
             confirmPreview()
-        case .preparingToRecord, .transcribing, .executing:
+        case .preparingToRecord:
+            run?.pendingStop = true
+        case .transcribing, .executing:
             // Re-entrant press — indicate rejection.
             panel.buzz()
             emit(.rejected, finalText: nil, destinationID: nil, historyConversationID: nil)
@@ -393,14 +387,20 @@ final class CaptureSession {
 
     // MARK: - Internal helpers
 
-    func setStatus(_ phase: Status.Phase) {
+    /// The one place the state changes. A run the new state does not carry
+    /// ends here, so no exit path can leave its recording or watch behind.
+    func transition(to newState: State) {
         let old = status.phase
-        status = Status(
-            phase: phase,
-            statusText: Self.statusText(for: phase),
-            menuBarIcon: Self.menuBarIcon(for: phase),
-            canToggle: Self.canToggle(for: phase)
-        )
+        let ending = state.run
+        state = newState
+        if case .preparing(let run) = newState {
+            latestRun = run
+        }
+        if let ending, ending !== newState.run {
+            ending.end()
+        }
+        let phase = newState.phase
+        status = Status(phase: phase)
         // The only place the phase-derived claims are decided. Every phase change
         // passes through here, so no exit path — including the error branches —
         // can strand a claim or forget to make it.
@@ -450,38 +450,6 @@ final class CaptureSession {
     }
 
     private func clearError() {
-        setStatus(.idle)
-    }
-
-    // MARK: - Status derivation
-
-    private static func statusText(for phase: Status.Phase) -> String {
-        switch phase {
-        case .idle: "Ready"
-        case .preparingToRecord: "Starting..."
-        case .recording: "Recording..."
-        case .transcribing: "Transcribing..."
-        case .awaitingPreview: "Confirm..."
-        case .executing: "Executing..."
-        case .error(let msg): "Error: \(msg)"
-        }
-    }
-
-    private static func menuBarIcon(for phase: Status.Phase) -> String {
-        switch phase {
-        case .idle: "waveform.circle"
-        case .preparingToRecord: "waveform.circle"
-        case .recording: "waveform.circle.fill"
-        case .transcribing, .executing: "ellipsis.circle"
-        case .awaitingPreview: "eye.circle"
-        case .error: "exclamationmark.circle"
-        }
-    }
-
-    private static func canToggle(for phase: Status.Phase) -> Bool {
-        switch phase {
-        case .idle, .preparingToRecord, .recording, .awaitingPreview, .error: true
-        case .transcribing, .executing: false
-        }
+        transition(to: .idle)
     }
 }

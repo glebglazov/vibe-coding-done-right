@@ -128,7 +128,7 @@ struct CaptureSessionDiscardTests {
         try? await Task.sleep(for: Self.preparationSettleDuration)
 
         #expect(env.session.status.phase == .idle)
-        #expect(!env.audioRecorder.isRecording)
+        #expect(env.audioRecorder.liveFiles.isEmpty)
         let outcome = await env.session.waitForNextIdle(timeout: .seconds(2))
         #expect(outcome?.kind == .discarded)
         await env.discardedCaptures.awaitFinalizations()

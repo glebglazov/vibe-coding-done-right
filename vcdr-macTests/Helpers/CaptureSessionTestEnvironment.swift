@@ -29,7 +29,7 @@ struct CaptureSessionTestEnvironment {
     /// Override may pin one nothing has loaded, and the run has to start that
     /// preparation rather than wait for one nobody began.
     let preparedModels: PreparedModels
-    let audioRecorder: AudioRecorder
+    let audioRecorder: FakeAudioRecorder
     let textProcessor: TextProcessor
     let hotkeyRegistry: FakeHotkeyRegistry
     /// What the session actually claims through, so a test can suspend every
@@ -48,7 +48,9 @@ struct CaptureSessionTestEnvironment {
         testAudioFileName: String = "short.wav",
         aiResults: [Result<String, Error>] = [],
         modePreview: Bool = false,
-        modeProcessing: ProcessingType = .none
+        modeProcessing: ProcessingType = .none,
+        cursorContextReader: any CursorContextReading = CursorContextReader(),
+        nowPlaying: FakeNowPlaying? = nil
     ) {
         self.mockProvider = mockProvider
         self.alternateProvider = alternateProvider
@@ -58,8 +60,9 @@ struct CaptureSessionTestEnvironment {
         self.userDefaultsSuiteName = suiteName
         let defaults = UserDefaults(suiteName: suiteName)!
         let settings = AppSettings(userDefaults: defaults, secretStore: InMemorySecretStore())
-        // Disable media pause to avoid hanging on MediaRemoteClient resolution in tests.
-        settings.audioSettings = AudioSettings(preferredInputDeviceID: nil, pauseMediaDuringRecording: false)
+        // Media pause runs only against a fake player: the real MediaRemote
+        // client would pause the media of the Mac that runs the tests.
+        settings.audioSettings = AudioSettings(preferredInputDeviceID: nil, pauseMediaDuringRecording: nowPlaying != nil)
         // Disable filler word removal so raw mock text comes through unchanged.
         settings.removeFillerWords = false
 
@@ -82,15 +85,12 @@ struct CaptureSessionTestEnvironment {
         settings.setAPIKey("test-key", for: .anthropic)
         self.settings = settings
 
-        let audioRecorder = AudioRecorder()
-        #if DEBUG
         let audioDir = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // Helpers/
             .deletingLastPathComponent() // vcdr-macTests/
             .deletingLastPathComponent() // project root
             .appendingPathComponent("TestAudio")
-        audioRecorder.testAudioFileURL = audioDir.appendingPathComponent(testAudioFileName)
-        #endif
+        let audioRecorder = FakeAudioRecorder(sourceURL: audioDir.appendingPathComponent(testAudioFileName))
         self.audioRecorder = audioRecorder
 
         let historyDir = FileManager.default.temporaryDirectory
@@ -138,8 +138,8 @@ struct CaptureSessionTestEnvironment {
                 prepareTranscription: { preparedModels.record($0) },
                 hotkeyRegistry: suspendableRegistry,
                 audio: audioRecorder,
-                media: MediaPlaybackController(),
-                cursorContextReader: CursorContextReader(),
+                media: MediaPlaybackController(nowPlaying: nowPlaying ?? FakeNowPlaying()),
+                cursorContextReader: cursorContextReader,
                 indicator: recordingIndicator,
                 panel: fakePanel,
                 textProcessor: textProcessor,

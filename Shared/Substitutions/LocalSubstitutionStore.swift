@@ -24,6 +24,9 @@ final class LocalSubstitutionStore: SubstitutionStore, RecordFileSyncedStore {
     /// hands over the directory; edits made before then are remembered by the
     /// database and exported by the first drain.
     private var recordFiles: SubstitutionFileArchive?
+    /// Every merge and drain against the record files runs here, one at a
+    /// time, for the reason `LocalHistoryStore` gives.
+    private let recordFileWork = DispatchQueue(label: "com.vcdr.substitutions.record-files", qos: .utility)
 
     /// Sendable payload produced off the main actor by `loadSnapshot`. The
     /// `@MainActor` store is installed from it without touching disk.
@@ -98,7 +101,7 @@ final class LocalSubstitutionStore: SubstitutionStore, RecordFileSyncedStore {
     func syncRecordFiles(in directory: URL) async -> OutstandingWork {
         let database = self.database
         let archive = SubstitutionFileArchive(directory: directory)
-        let stillOwing = await withBlockingTask(qos: .utility) { () -> Int in
+        let stillOwing = await withBlockingTask(on: recordFileWork) { () -> Int in
             archive.ensureDirectoryExists()
             SubstitutionImporter.merge(from: archive, into: database)
             SubstitutionConvergence.converge(in: database)
@@ -114,10 +117,8 @@ final class LocalSubstitutionStore: SubstitutionStore, RecordFileSyncedStore {
         let database = self.database
         // The drain blocks on the iCloud daemon, so it takes a GCD thread
         // rather than one of the cooperative pool's few (ADR-0003).
-        Task {
-            await withBlockingTask(qos: .utility) {
-                SubstitutionExporter.drain(database, to: recordFiles)
-            }
+        recordFileWork.async {
+            SubstitutionExporter.drain(database, to: recordFiles)
         }
     }
 }

@@ -2,10 +2,16 @@ import ApplicationServices
 import AppKit
 import OSLog
 
+/// Where a Capture Session gets its Cursor Context. A protocol so a test can
+/// hold a read open, the way a slow Accessibility round trip does.
+nonisolated protocol CursorContextReading: Sendable {
+    func read(bundleIdentifier: String?, pid: pid_t?) async -> CursorContext?
+}
+
 /// Reads the Cursor Context of the frontmost app through Accessibility at the
 /// start of a Capture Session. It only reads: it posts no key event and does
 /// not touch the clipboard, so it cannot put a Stray Character in the app.
-struct CursorContextReader: Sendable {
+struct CursorContextReader: CursorContextReading {
 
     // MARK: - Constants
 

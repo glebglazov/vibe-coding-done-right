@@ -19,8 +19,17 @@ func withBlockingTask<T>(
     qos: DispatchQoS.QoSClass,
     _ body: @escaping @Sendable () -> T
 ) async -> T {
+    await withBlockingTask(on: .global(qos: qos), body)
+}
+
+/// `withBlockingTask` on a queue the caller owns. A serial queue runs its
+/// blocking work one job at a time, in the order the jobs were enqueued.
+func withBlockingTask<T>(
+    on queue: DispatchQueue,
+    _ body: @escaping @Sendable () -> T
+) async -> T {
     await withCheckedContinuation { continuation in
-        DispatchQueue.global(qos: qos).async {
+        queue.async {
             continuation.resume(returning: body())
         }
     }
@@ -39,6 +48,30 @@ func withThrowingBlockingTask<T>(
             } catch {
                 continuation.resume(throwing: error)
             }
+        }
+    }
+}
+
+/// A task executor that runs its jobs on a GCD global queue, for async code we
+/// do not own that blocks a thread synchronously somewhere inside, where
+/// `withBlockingTask` cannot reach the blocking call.
+///
+/// Under `withTaskExecutorPreference(BlockingWorkExecutor(...))`, every
+/// nonisolated async function the body calls runs its jobs here instead of on
+/// the cooperative pool: FluidAudio's `AsrModels.load`, for one, compiles each
+/// CoreML model with the synchronous `MLModel(contentsOf:)` inside an async
+/// function. Actor-isolated code still runs on its actor.
+nonisolated final class BlockingWorkExecutor: TaskExecutor {
+    private let queue: DispatchQueue
+
+    init(qos: DispatchQoS.QoSClass) {
+        queue = .global(qos: qos)
+    }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.async {
+            job.runSynchronously(on: self.asUnownedTaskExecutor())
         }
     }
 }

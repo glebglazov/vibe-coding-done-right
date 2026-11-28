@@ -25,7 +25,7 @@ nonisolated enum SubstitutionExporter {
         for export in pending {
             let written: Bool
             switch export {
-            case .entry(let substitution):
+            case .entry(let substitution, _):
                 written = archive.writeSnapshot(substitution, encoder: encoder)
             case .tombstone(let id, let deletedAt):
                 written = archive.writeTombstone(id: id, deletedAt: deletedAt, encoder: encoder)

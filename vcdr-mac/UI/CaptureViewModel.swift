@@ -69,7 +69,7 @@ final class CaptureViewModel {
     /// Called when a destination hotkey is pressed during preview, passing the destination ID.
     let onDestinationSubmit: ((UUID) -> Void)?
     let onExpand: () -> Void
-    let audioRecorder: AudioRecorder?
+    let audioRecorder: (any AudioRecording)?
     /// Called when user taps Retry after AI processing failed
     var onRetryAIProcessing: (() -> Void)?
 
@@ -132,7 +132,7 @@ final class CaptureViewModel {
         onCancelCapture: (() -> Void)? = nil,
         onDestinationSubmit: ((UUID) -> Void)? = nil,
         onExpand: @escaping () -> Void = {},
-        audioRecorder: AudioRecorder? = nil
+        audioRecorder: (any AudioRecording)? = nil
     ) {
         self.settings = settings
         self.overrides = overrides

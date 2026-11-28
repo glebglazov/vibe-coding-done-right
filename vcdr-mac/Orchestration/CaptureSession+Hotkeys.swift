@@ -20,7 +20,7 @@ extension CaptureSession {
     }
 
     /// Cancel is claimed iff there is a capture to cancel and nothing is holding
-    /// the claim back. Called from `setStatus`, so a re-bind mid-capture re-arms
+    /// the claim back. Called from `transition(to:)`, so a re-bind mid-capture re-arms
     /// for the run in flight and every terminal transition hands the combination
     /// back. Releases first and claims after, for the same reason the toggle does.
     func setupCancelHotkey() {
@@ -41,7 +41,7 @@ extension CaptureSession {
     /// The Activation Hotkeys are claimed iff a recording is running. Their
     /// Modifier Expansion covers whole modifier combinations of a key — a
     /// modifier-less binding covers Command-C — so holding them any longer would
-    /// swallow ordinary shortcuts system-wide. Called from `setStatus` alongside
+    /// swallow ordinary shortcuts system-wide. Called from `transition(to:)` alongside
     /// cancel, so no exit path can leave them claimed.
     func setupDestinationHotkeys() {
         guard case .recording = status.phase else {

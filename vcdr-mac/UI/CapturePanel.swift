@@ -31,7 +31,7 @@ final class CapturePanel {
         displayedTurn: DisplayedTurn? = nil,
         outputDestinations: [OutputDestination] = [],
         initialAppName: String? = nil,
-        audioRecorder: AudioRecorder? = nil,
+        audioRecorder: (any AudioRecording)? = nil,
         minimized: Bool = false,
         onDismiss: @escaping () -> Void,
         onConfirm: (() -> Void)? = nil,

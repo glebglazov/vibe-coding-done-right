@@ -22,6 +22,9 @@ final class MediaRemoteClient: Sendable {
     private static let sendArgPause = "1"
     /// MRMediaRemoteSendCommand kMRPlay
     private static let sendArgPlay = "0"
+    /// How long one adapter command may run before it is ended, so a stuck
+    /// MediaRemote call cannot hold a pause or resume.
+    private static let adapterTimeLimit: Duration = .seconds(5)
 
     // MARK: - Now Playing Info
 
@@ -120,38 +123,25 @@ final class MediaRemoteClient: Sendable {
         command: String,
         arguments: [String] = []
     ) async -> ProcessResult? {
-        let callerStart = ContinuousClock.now
-        let result = await Task.detached {
-            let processStart = ContinuousClock.now
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: Self.perlPath)
-            process.arguments = [scriptPath, libraryPath, command] + arguments
-
-            let stdoutPipe = Pipe()
-            process.standardOutput = stdoutPipe
-            process.standardError = Pipe() // Discard stderr
-
-            do {
-                try process.run()
-            } catch {
-                Logger.audio.error("Failed to launch MediaRemote adapter: \(error)")
-                return nil as ProcessResult?
-            }
-
-            // Read stdout BEFORE waitUntilExit to avoid deadlock: the `get`
-            // command can output >100KB (base64 artwork), which exceeds the
-            // ~64KB macOS pipe buffer. If we wait first, the process blocks
-            // on write and waitUntilExit never returns.
-            let data = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            let stdout = String(data: data, encoding: .utf8)?
+        let start = ContinuousClock.now
+        do {
+            let termination = try await ChildProcess.run(
+                executableURL: URL(fileURLWithPath: Self.perlPath),
+                arguments: [scriptPath, libraryPath, command] + arguments,
+                standardError: .discarded,
+                timeLimit: Self.adapterTimeLimit
+            )
+            let stdout = String(data: termination.output, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-
-            Logger.audio.info("runAdapter(\(command)): subprocess done (+\(processStart.duration(to: .now)))")
-            return ProcessResult(stdout: stdout, exitCode: process.terminationStatus)
-        }.value
-        Logger.audio.info("runAdapter(\(command)): caller resumed (+\(callerStart.duration(to: .now)) total)")
-        return result
+            Logger.audio.info("runAdapter(\(command)): done (+\(start.duration(to: .now)))")
+            return ProcessResult(stdout: stdout, exitCode: termination.status)
+        } catch is ChildProcess.TimeLimitExceeded {
+            Logger.audio.error("MediaRemote adapter \(command) ran past \(Self.adapterTimeLimit) and was ended")
+            return nil
+        } catch {
+            Logger.audio.error("Failed to run MediaRemote adapter: \(error)")
+            return nil
+        }
     }
 
     // MARK: - JSON Parsing

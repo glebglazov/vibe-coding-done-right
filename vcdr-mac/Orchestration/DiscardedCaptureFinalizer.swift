@@ -6,7 +6,8 @@ import OSLog
 /// the Discard, so a Mode switched afterwards changes nothing about it.
 struct DiscardedCapture: Sendable {
     let conversationID: UUID
-    let audioURL: URL
+    /// The recording's file, once its stop completes.
+    let recording: Task<URL?, Never>
     let provider: any TranscriptionProvider
     let transcriptionSettings: TranscriptionModelSettings
     let spellingHints: SpellingHints
@@ -25,6 +26,10 @@ protocol DiscardedCaptureFinalizer: AnyObject {
     /// Starts to transcribe the audio verbatim and, when it holds speech, to
     /// save it to History. Deletes the audio file in every case.
     func finalize(_ capture: DiscardedCapture) -> Task<DiscardOutcome, Never>
+
+    /// Returns once every discarded recording started so far is saved or
+    /// dropped.
+    func awaitFinalizations() async
 }
 
 @MainActor
@@ -61,8 +66,6 @@ final class VerbatimDiscardedCaptureFinalizer: DiscardedCaptureFinalizer {
         return task
     }
 
-    /// Returns once every discarded recording started so far is saved or
-    /// dropped.
     func awaitFinalizations() async {
         for task in Array(inFlight.values) {
             _ = await task.value
@@ -75,14 +78,15 @@ final class VerbatimDiscardedCaptureFinalizer: DiscardedCaptureFinalizer {
         decodeTurnstile: DecodeTurnstile,
         modelReadinessPollingInterval: Duration
     ) async -> DiscardOutcome {
-        defer { try? FileManager.default.removeItem(at: capture.audioURL) }
+        guard let audioURL = await capture.recording.value else { return .nothingSaved }
+        defer { try? FileManager.default.removeItem(at: audioURL) }
 
         let text: String
         do {
             try await capture.provider.waitUntilReady(pollingEvery: modelReadinessPollingInterval)
             text = try await decodeTurnstile.takingTurn {
                 try await capture.provider.transcribe(
-                    audioFileURL: capture.audioURL,
+                    audioFileURL: audioURL,
                     settings: capture.transcriptionSettings,
                     spellingHints: capture.spellingHints
                 )

@@ -99,7 +99,7 @@ final class AppDependencies {
             overrides: overrides,
             audioRecorder: audioRecorder
         )
-        self.audioDeviceMonitor = AudioDeviceMonitor(settings: settings, skipHardware: vcdrApp.isTestHost)
+        self.audioDeviceMonitor = AudioDeviceMonitor(settings: settings)
         self.inputLevelMonitor = InputLevelMonitor()
 
         self.styleRegistry = StyleRegistry()

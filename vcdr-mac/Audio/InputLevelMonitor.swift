@@ -102,20 +102,11 @@ final class InputLevelMonitor {
 
     /// Sets the input device on the audio engine's input node
     private func setInputDevice(_ deviceID: AudioDeviceID, on engine: AVAudioEngine) {
-        let inputNode = engine.inputNode
-        guard let audioUnit = inputNode.audioUnit else {
+        guard let audioUnit = engine.inputNode.audioUnit else {
             Logger.audio.warning("Could not access audio unit on input node")
             return
         }
-        var deviceID = deviceID
-        let status = AudioUnitSetProperty(
-            audioUnit,
-            kAudioOutputUnitProperty_CurrentDevice,
-            kAudioUnitScope_Global,
-            0,
-            &deviceID,
-            UInt32(MemoryLayout<AudioDeviceID>.size)
-        )
+        let status = CoreAudioHelpers.bind(audioUnit, to: deviceID)
         if status != noErr {
             Logger.audio.warning("Failed to set input device: \(status)")
         }

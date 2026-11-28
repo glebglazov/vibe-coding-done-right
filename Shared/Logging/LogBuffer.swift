@@ -406,6 +406,7 @@ extension LogBuffer {
         _ body: () throws -> T
     ) rethrows -> T {
         shared.flushPendingWrites()
+        let enclosingDirectory = directoryOverride
         directoryOverride = directory
         instrumentation = Instrumentation()
         shared.queue.sync {
@@ -429,10 +430,17 @@ extension LogBuffer {
                 shared.flushWorkItem = nil
                 shared.trackedFileSize = nil
             }
-            directoryOverride = nil
+            directoryOverride = enclosingDirectory
             instrumentation = Instrumentation()
         }
         return try body()
+    }
+
+    /// Sends every write of this process to `directory`, from now on. The app
+    /// that hosts the tests calls this before it logs anything, so it never
+    /// writes into the log of the VCDR the person runs.
+    nonisolated static func redirectForTestHost(to directory: URL) {
+        directoryOverride = directory
     }
 
     nonisolated static func completeBootstrapForTesting() {

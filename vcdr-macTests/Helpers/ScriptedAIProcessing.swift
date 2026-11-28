@@ -25,6 +25,19 @@ final class ScriptedAIProcessing: AIProcessingPort {
     private var pending: [Result<String, Error>]
     private(set) var receivedCalls: [ReceivedCall] = []
 
+    /// While true, each call waits until `releaseCalls()`, the seam a test
+    /// uses to act while the run is executing.
+    var holdsCallsOpen = false
+    private var heldCalls: [CheckedContinuation<Void, Never>] = []
+    var heldCallCount: Int { heldCalls.count }
+
+    /// Lets every held call finish, and stops holding the ones after.
+    func releaseCalls() {
+        holdsCallsOpen = false
+        heldCalls.forEach { $0.resume() }
+        heldCalls = []
+    }
+
     nonisolated init(results: [Result<String, Error>]) {
         self.pending = results
     }
@@ -45,6 +58,9 @@ final class ScriptedAIProcessing: AIProcessingPort {
                 parameterValues: parameterValues
             )
         )
+        if holdsCallsOpen {
+            await withCheckedContinuation { heldCalls.append($0) }
+        }
         guard !pending.isEmpty else {
             throw TestError.outOfScriptedResults
         }

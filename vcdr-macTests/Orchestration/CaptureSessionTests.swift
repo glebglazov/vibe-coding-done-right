@@ -144,6 +144,42 @@ struct CaptureSessionSingleCycleTests {
             return false
         })
     }
+
+    @Test("A microphone that stops capturing mid-recording ends the recording, transcribes what it heard, and says so")
+    @MainActor
+    func lostMicrophoneTranscribesWhatItHeard() async {
+        let env = CaptureSessionTestEnvironment(
+            mockProvider: MockTranscriptionProvider(result: "words before the microphone stopped")
+        )
+        defer { env.cleanup() }
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { $0 == .recording })
+        env.audioRecorder.loseLiveRecordings()
+
+        #expect(await env.session.waitForNextIdle(timeout: .seconds(2))?.kind == .executed)
+        #expect(env.history.conversations.map(\.inputText) == ["words before the microphone stopped"])
+        #expect(env.fakePanel.calls.contains { if case .setError = $0 { true } else { false } })
+    }
+
+    @Test("A model that gives up on its own while the run waits ends the run instead of leaving it transcribing")
+    @MainActor
+    func cancellationFromTheModelEndsTheRun() async {
+        let env = CaptureSessionTestEnvironment(
+            mockProvider: MockTranscriptionProvider(error: CancellationError())
+        )
+        defer { env.cleanup() }
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { $0 == .recording })
+        try? await Task.sleep(for: Self.testRecordingDuration)
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { phase in
+            if case .error = phase { return true }
+            return false
+        })
+    }
 }
 
 // MARK: - Recording Start Failures
@@ -158,7 +194,7 @@ struct CaptureSessionRecordingStartFailureTests {
         defer { env.cleanup() }
         // No real TCC grant required: the seam fails the start the same way a
         // denied AVCaptureDevice authorization would, without touching it.
-        env.audioRecorder.testStartFailure = .microphonePermissionDenied
+        env.audioRecorder.startFailure = .microphonePermissionDenied
 
         env.session.toggle()
 
@@ -177,7 +213,7 @@ struct CaptureSessionRecordingStartFailureTests {
     func nonPermissionFailureStaysTruthful() async {
         let env = CaptureSessionTestEnvironment()
         defer { env.cleanup() }
-        env.audioRecorder.testStartFailure = .unknown
+        env.audioRecorder.startFailure = .unknown
 
         env.session.toggle()
 

@@ -245,6 +245,8 @@ actor WhisperProvider: TranscriptionProvider {
                 let results = try await whisper.transcribe(audioPath: audioFileURL.path, decodeOptions: options)
                 let merged = TranscriptionUtilities.mergeTranscriptionResults(results)
                 return merged.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            } catch let cancellation as CancellationError {
+                throw cancellation
             } catch {
                 throw TranscriptionError.transcriptionFailed(error.localizedDescription)
             }
