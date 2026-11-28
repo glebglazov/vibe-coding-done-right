@@ -158,6 +158,7 @@ final class CaptureSession {
     /// faster than this would only repeat the line already on screen.
     static let preparationNoticeInterval: Duration = .seconds(1)
     static let modelReadinessPollingInterval: Duration = .milliseconds(100)
+    static let noAudioMessage = "No audio recorded"
     static let interruptedTranscriptionMessage = "Transcription stopped before it finished. Try again."
 
     // MARK: - Injected state (stored for internal use)

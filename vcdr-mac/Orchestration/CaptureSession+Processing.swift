@@ -8,7 +8,13 @@ extension CaptureSession {
 
     /// Transcribes the recorded audio, runs the pipeline via TextProcessor,
     /// and maps the resulting disposition to UI transitions. Cancellation-aware at every await.
-    func processTranscription(audioURL: URL, run: CaptureRun) async {
+    func processTranscription(of recording: Task<URL?, Never>, run: CaptureRun) async {
+        guard let audioURL = await recording.value else {
+            guard isCurrent(run) else { return }
+            processingTask = nil
+            endRun(withError: Self.noAudioMessage)
+            return
+        }
         defer { try? FileManager.default.removeItem(at: audioURL) }
         do {
             // Resolved once, before the wait: the Mode may have been switched
@@ -70,13 +76,8 @@ extension CaptureSession {
                 return
             }
             processingTask = nil
-            let message = error is CancellationError ? Self.interruptedTranscriptionMessage : error.localizedDescription
-            transition(to: .error(message))
-            panel.setError(message)
-            scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
-            emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
             Logger.app.error("Pipeline failed: \(error)")
-            resetErrorAfterDelay()
+            endRun(withError: error is CancellationError ? Self.interruptedTranscriptionMessage : error.localizedDescription)
         }
     }
 

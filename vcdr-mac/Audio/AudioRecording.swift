@@ -16,7 +16,7 @@ protocol AudioRecording: AnyObject {
 
     func startRecording(deviceUID: String?) async -> Result<RecordingHandle, RecordingStartFailure>
 
-    /// Stops the recording and returns its file. A handle that is not live
-    /// returns nil and changes nothing.
-    func stop(_ handle: RecordingHandle) -> URL?
+    /// Stops the recording and returns its file once the file is complete. A
+    /// handle that is not live returns nil and changes nothing.
+    func stop(_ handle: RecordingHandle) async -> URL?
 }

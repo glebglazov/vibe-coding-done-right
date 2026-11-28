@@ -36,8 +36,14 @@ final class CaptureRun {
         self.media = media
     }
 
-    /// Takes charge of the recording a start began for this run.
+    /// Takes charge of the recording a start began for this run. A run that
+    /// has already ended throws it away.
     func own(_ recording: RecordingHandle) {
+        guard !hasEnded else {
+            Logger.app.info("Recording started after its run ended; throwing it away")
+            throwAway(recording)
+            return
+        }
         self.recording = recording
     }
 
@@ -57,12 +63,12 @@ final class CaptureRun {
         }
     }
 
-    /// Stops this run's recording and hands over its file. Nil when this run
-    /// records nothing.
-    func stopRecording() -> URL? {
+    /// Starts to stop this run's recording. The task hands over the file once
+    /// it is complete. Nil when this run records nothing.
+    func stopRecording() -> Task<URL?, Never>? {
         guard let recording else { return nil }
         self.recording = nil
-        return audio.stop(recording)
+        return Task { [audio] in await audio.stop(recording) }
     }
 
     /// Stops what the run started: the app-switch watch, the Cursor Context
@@ -76,8 +82,18 @@ final class CaptureRun {
             NSWorkspace.shared.notificationCenter.removeObserver(appSwitchObserver)
             self.appSwitchObserver = nil
         }
-        if let audioURL = stopRecording() {
-            try? FileManager.default.removeItem(at: audioURL)
+        if let recording {
+            self.recording = nil
+            throwAway(recording)
+        }
+    }
+
+    /// Stops a recording nobody will read, and deletes its file.
+    private func throwAway(_ recording: RecordingHandle) {
+        Task { [audio] in
+            if let audioURL = await audio.stop(recording) {
+                try? FileManager.default.removeItem(at: audioURL)
+            }
         }
     }
 

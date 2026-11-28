@@ -51,8 +51,24 @@ final class FakeAudioRecorder: AudioRecording {
         return .success(handle)
     }
 
-    func stop(_ handle: RecordingHandle) -> URL? {
-        live.removeValue(forKey: handle)
+    /// While true, each stop waits until `releaseStops()`, the way a stop
+    /// behind a slow microphone restart does.
+    var holdsStopsOpen = false
+    private var heldStops: [CheckedContinuation<Void, Never>] = []
+    var heldStopCount: Int { heldStops.count }
+
+    func stop(_ handle: RecordingHandle) async -> URL? {
+        guard let file = live.removeValue(forKey: handle) else { return nil }
+        if holdsStopsOpen {
+            await withCheckedContinuation { heldStops.append($0) }
+        }
+        return file
+    }
+
+    /// Lets every held stop finish.
+    func releaseStops() {
+        heldStops.forEach { $0.resume() }
+        heldStops = []
     }
 
     /// Lets the start with this index in `startedFiles` finish.

@@ -50,28 +50,14 @@ extension CaptureSession {
         // Audio starts first, so the Cursor Context read never delays the start
         // of recording. `processTranscription` waits for the read to finish.
         let started = await audio.startRecording(deviceUID: settings.audioSettings.preferredInputDeviceID)
-
-        // ⇧⎋ during preparation ended this run while the audio started. The
-        // recording this start began is its own to stop; a newer run's is not.
-        guard isCurrent(run) else {
-            if case .success(let handle) = started, let audioURL = audio.stop(handle) {
-                try? FileManager.default.removeItem(at: audioURL)
-            }
-            Logger.app.info("Recording started after its run was discarded; stopped it")
-            return
-        }
-
-        switch started {
-        case .failure(let failure):
-            transition(to: .error(failure.message))
-            panel.setError(failure.message)
-            scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
-            emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
-            Logger.app.error("Failed to start recording: \(String(describing: failure))")
-            resetErrorAfterDelay()
-            return
-        case .success(let handle):
+        if case .success(let handle) = started {
             run.own(handle)
+        }
+        guard isCurrent(run) else { return }
+        if case .failure(let failure) = started {
+            Logger.app.error("Failed to start recording: \(String(describing: failure))")
+            endRun(withError: failure.message)
+            return
         }
 
         transition(to: .recording(run))
@@ -113,12 +99,8 @@ extension CaptureSession {
 
         recordingStartInstant = nil
 
-        guard let audioURL = run.stopRecording() else {
-            transition(to: .error("No audio recorded"))
-            panel.setError("No audio recorded")
-            scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
-            emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
-            resetErrorAfterDelay()
+        guard let recording = run.stopRecording() else {
+            endRun(withError: Self.noAudioMessage)
             return
         }
 
@@ -133,7 +115,7 @@ extension CaptureSession {
         run.resumeMedia(after: Self.audioSettleDelayBeforeResume)
 
         processingTask = Task { @MainActor in
-            await self.processTranscription(audioURL: audioURL, run: run)
+            await self.processTranscription(of: recording, run: run)
         }
     }
 
@@ -223,6 +205,16 @@ extension CaptureSession {
     }
 
     // MARK: - Helpers
+
+    /// Ends the run on an error the pill shows, and clears the error after a
+    /// while.
+    func endRun(withError message: String) {
+        transition(to: .error(message))
+        panel.setError(message)
+        scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
+        emit(.failed, finalText: nil, destinationID: nil, historyConversationID: nil)
+        resetErrorAfterDelay()
+    }
 
     func scheduleAutoDismiss(after duration: Duration) {
         autoDismissTask?.cancel()

@@ -9,7 +9,7 @@ extension CaptureSession {
     func discardRecording() {
         guard case .recording(let run) = state else { return }
 
-        let audioURL = run.stopRecording()
+        let recording = run.stopRecording()
         let mode = settings.activeMode
         let effective = effectiveTranscription
 
@@ -24,7 +24,7 @@ extension CaptureSession {
         emit(.discarded, finalText: nil, destinationID: nil, historyConversationID: nil)
         Logger.app.info("Recording discarded")
 
-        guard let audioURL else {
+        guard let recording else {
             indicator.showDiscarded(savedToHistory: false)
             return
         }
@@ -34,7 +34,7 @@ extension CaptureSession {
         prepareTranscription(effective.model)
         let capture = DiscardedCapture(
             conversationID: run.conversationID,
-            audioURL: audioURL,
+            recording: recording,
             provider: resolveTranscription(effective.model),
             transcriptionSettings: effective.settings,
             spellingHints: SpellingHints(substitutionStore.substitutions),

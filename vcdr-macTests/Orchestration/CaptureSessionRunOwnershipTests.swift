@@ -175,6 +175,28 @@ struct CaptureSessionRunOwnershipTests {
         #expect(env.history.conversations.contains { $0.inputText == "discarded words" && $0.status.isDiscarded })
     }
 
+    @Test("A slow stop shows Transcribing at once, and a cancel during it transcribes nothing and deletes the file")
+    @MainActor
+    func cancelDuringSlowStopTranscribesNothing() async throws {
+        let env = CaptureSessionTestEnvironment()
+        defer { env.cleanup() }
+        env.audioRecorder.holdsStopsOpen = true
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { $0 == .recording })
+        env.session.toggle()
+        #expect(await waitUntil { env.audioRecorder.heldStopCount == 1 })
+        #expect(env.session.status.phase == .transcribing)
+
+        env.session.cancel()
+        #expect(env.session.status.phase == .idle)
+        env.audioRecorder.releaseStops()
+        let file = try #require(env.audioRecorder.startedFiles.first)
+        #expect(await waitUntil { !FileManager.default.fileExists(atPath: file.path) })
+        #expect(env.mockProvider.transcribeCallCount == 0)
+        #expect(env.session.status.phase == .idle)
+    }
+
     // MARK: - Helpers
 
     @MainActor

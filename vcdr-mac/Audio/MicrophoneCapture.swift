@@ -59,8 +59,11 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
 
     /// Stops the engine and closes the file. The file is complete when this
     /// returns. Later calls change nothing.
-    func stop() {
-        control.sync {
+    ///
+    /// Runs on `control`, after a restart already queued there, which can
+    /// block for seconds in `engine.start()` (ADR-0003).
+    func stop() async {
+        await withBlockingTask(on: control) { [self] in
             guard !isStopped else { return }
             isStopped = true
             if let configurationObserver {
@@ -68,8 +71,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             }
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
+            writer.finish()
         }
-        writer.finish()
     }
 
     // MARK: - Engine

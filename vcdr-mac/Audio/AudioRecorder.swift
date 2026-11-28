@@ -110,15 +110,15 @@ final class AudioRecorder: AudioRecording {
         }
     }
 
-    func stop(_ handle: RecordingHandle) -> URL? {
+    func stop(_ handle: RecordingHandle) async -> URL? {
         guard let recording = live.removeValue(forKey: handle) else { return nil }
 
-        recording.microphone?.stop()
         recording.levelMeter?.cancel()
         if newest == handle {
             newest = nil
             audioLevels = Array(repeating: 0, count: Self.levelSampleCount)
         }
+        await recording.microphone?.stop()
         Logger.recording.info("Recording stopped: \(recording.url.lastPathComponent)")
         return recording.url
     }

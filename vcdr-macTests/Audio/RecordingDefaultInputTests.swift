@@ -46,7 +46,7 @@ struct RecordingDefaultInputTests {
 
         let handle = try await recorder.startRecording(deviceUID: preferred).get()
         let during = Self.defaultInputDevice()
-        let file = recorder.stop(handle)
+        let file = await recorder.stop(handle)
         let after = Self.defaultInputDevice()
         if let file { try? FileManager.default.removeItem(at: file) }
 
