@@ -21,7 +21,7 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
     private static let channelCount: AVAudioChannelCount = 1
     private static let bitDepth = 16
     /// The meter maps this many decibels below full scale onto 0–1, the
-    /// range `AVAudioRecorder.averagePower` gave before.
+    /// range the waveform is tuned for.
     private static let decibelFloor: Float = 60
     /// A buffer whose loudest sample stays under this (about -78 dBFS) is
     /// silence: a device that is still warming up delivers zeros.

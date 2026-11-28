@@ -79,7 +79,10 @@ vcdr/
 │   │   # same wording
 │   ├── ParakeetProvider.swift            # FluidAudio Parakeet implementation (actor)
 │   └── WhisperProvider.swift             # WhisperKit implementation, one actor per checkpoint
-├── Audio/AudioRecorder.swift             # AVFoundation 16kHz mono recording
+├── Audio/
+│   ├── AudioRecorder.swift               # Hands out one recording per start, feeds the waveform
+│   ├── MicrophoneCapture.swift           # One recording's AVAudioEngine, bound to the preferred input; never changes the Mac's default input
+│   └── RecordingFileWriter.swift         # Device buffers → 16kHz mono 16-bit WAV, level, time to first sound
 ├── Hotkeys/
 │   ├── CarbonHotkeyRegistry.swift        # Claims key combos; survives Secure Input
 │   └── SuspendableHotkeyRegistry.swift   # The registry every owner claims through; drops and restores every claim at once
