@@ -19,8 +19,12 @@ nonisolated final class SubstitutionDatabase: Sendable {
     /// out and marks them exported; until then the database remembers them
     /// across launches, so an edit made while iCloud was unavailable still
     /// reaches the container later.
+    ///
+    /// Each carries the Merge Stamp of the version it read, which is what
+    /// `markExported` checks. `mergeStamp` is the column's exact value: the
+    /// payload's own `lastUpdated` went through JSON and may have lost precision.
     enum PendingExport: Sendable {
-        case entry(Substitution)
+        case entry(Substitution, mergeStamp: TimeInterval)
         case tombstone(id: UUID, deletedAt: Date)
     }
 
@@ -199,12 +203,12 @@ nonisolated final class SubstitutionDatabase: Sendable {
 
     func pendingExports() -> [PendingExport] {
         let entries = read(
-            "SELECT payload FROM substitutions WHERE exported = 0"
+            "SELECT payload, last_updated FROM substitutions WHERE exported = 0"
         ) { row -> PendingExport? in
             guard let payload = row.blob(0),
                   let substitution = try? decoder.decode(Substitution.self, from: payload)
             else { return nil }
-            return .entry(substitution)
+            return .entry(substitution, mergeStamp: row.double(1))
         }
         let tombstones = read(
             "SELECT id, deleted_at FROM substitution_tombstones WHERE exported = 0"
@@ -218,17 +222,19 @@ nonisolated final class SubstitutionDatabase: Sendable {
         return (entries + tombstones).compactMap { $0 }
     }
 
+    /// Marks the version the drain wrote, and only that version, on the same
+    /// terms as `ConversationDatabase.markExported`.
     func markExported(_ export: PendingExport) {
         switch export {
-        case .entry(let substitution):
+        case .entry(let substitution, let mergeStamp):
             write(
-                "UPDATE substitutions SET exported = 1 WHERE id = ?",
-                [.text(substitution.id.uuidString)]
+                "UPDATE substitutions SET exported = 1 WHERE id = ? AND last_updated = ?",
+                [.text(substitution.id.uuidString), .double(mergeStamp)]
             )
-        case .tombstone(let id, _):
+        case .tombstone(let id, let deletedAt):
             write(
-                "UPDATE substitution_tombstones SET exported = 1 WHERE id = ?",
-                [.text(id.uuidString)]
+                "UPDATE substitution_tombstones SET exported = 1 WHERE id = ? AND deleted_at = ?",
+                [.text(id.uuidString), .double(deletedAt.timeIntervalSinceReferenceDate)]
             )
         }
     }

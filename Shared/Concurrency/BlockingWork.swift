@@ -19,8 +19,17 @@ func withBlockingTask<T>(
     qos: DispatchQoS.QoSClass,
     _ body: @escaping @Sendable () -> T
 ) async -> T {
+    await withBlockingTask(on: .global(qos: qos), body)
+}
+
+/// `withBlockingTask` on a queue the caller owns. A serial queue runs its
+/// blocking work one job at a time, in the order the jobs were enqueued.
+func withBlockingTask<T>(
+    on queue: DispatchQueue,
+    _ body: @escaping @Sendable () -> T
+) async -> T {
     await withCheckedContinuation { continuation in
-        DispatchQueue.global(qos: qos).async {
+        queue.async {
             continuation.resume(returning: body())
         }
     }

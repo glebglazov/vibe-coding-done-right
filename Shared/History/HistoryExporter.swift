@@ -26,7 +26,7 @@ nonisolated enum HistoryExporter {
         for export in pending {
             let written: Bool
             switch export {
-            case .record(let conversation, let filename):
+            case .record(let conversation, let filename, _):
                 written = archive.writeSnapshot(conversation, named: filename, encoder: encoder)
             case .tombstone(let id, let deletedAt):
                 written = archive.writeTombstone(id: id, deletedAt: deletedAt, encoder: encoder)

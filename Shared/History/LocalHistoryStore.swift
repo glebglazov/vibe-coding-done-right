@@ -45,6 +45,10 @@ final class LocalHistoryStore: HistoryStore, RecordFileSyncedStore {
     /// hands over the directory; writes made before then are remembered by the
     /// database and exported by the first drain.
     private var recordFiles: ConversationFileArchive?
+    /// Every merge and drain against the record files runs here, one at a
+    /// time. Two drains at once each write the version they read, and the
+    /// older one can land last, leaving the other devices behind.
+    private let recordFileWork = DispatchQueue(label: "com.vcdr.history.record-files", qos: .utility)
 
     /// Sendable payload produced off the main actor by `loadSnapshot`. The
     /// `@MainActor` store is installed from it without touching disk.
@@ -214,7 +218,7 @@ final class LocalHistoryStore: HistoryStore, RecordFileSyncedStore {
     func syncRecordFiles(in directory: URL) async -> OutstandingWork {
         let database = self.database
         let archive = ConversationFileArchive(directory: directory)
-        let stillOwing = await withBlockingTask(qos: .utility) { () -> Int in
+        let stillOwing = await withBlockingTask(on: recordFileWork) { () -> Int in
             archive.ensureDirectoryExists()
             HistoryImporter.merge(from: archive, into: database)
             return HistoryExporter.drain(database, to: archive)
@@ -229,10 +233,8 @@ final class LocalHistoryStore: HistoryStore, RecordFileSyncedStore {
         let database = self.database
         // The drain blocks on the iCloud daemon, so it takes a GCD thread
         // rather than one of the cooperative pool's few (ADR-0003).
-        Task {
-            await withBlockingTask(qos: .utility) {
-                HistoryExporter.drain(database, to: recordFiles)
-            }
+        recordFileWork.async {
+            HistoryExporter.drain(database, to: recordFiles)
         }
     }
 
