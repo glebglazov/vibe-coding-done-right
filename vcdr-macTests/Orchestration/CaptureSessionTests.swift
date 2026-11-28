@@ -144,6 +144,25 @@ struct CaptureSessionSingleCycleTests {
             return false
         })
     }
+
+    @Test("A model that gives up on its own while the run waits ends the run instead of leaving it transcribing")
+    @MainActor
+    func cancellationFromTheModelEndsTheRun() async {
+        let env = CaptureSessionTestEnvironment(
+            mockProvider: MockTranscriptionProvider(error: CancellationError())
+        )
+        defer { env.cleanup() }
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { $0 == .recording })
+        try? await Task.sleep(for: Self.testRecordingDuration)
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { phase in
+            if case .error = phase { return true }
+            return false
+        })
+    }
 }
 
 // MARK: - Recording Start Failures
