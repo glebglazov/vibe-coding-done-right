@@ -4,7 +4,20 @@ import OSLog
 
 @MainActor
 final class MediaPlaybackController {
-    private let mediaRemoteClient = MediaRemoteClient()
+    /// How long a pause or resume AppleScript may run before it is ended. A
+    /// media app that does not answer must not hold the pause or resume.
+    private static let appleScriptTimeLimit: Duration = .seconds(5)
+
+    private let mediaRemoteClient: any NowPlayingControlling
+    private let appleScript: AppleScriptRunner
+
+    init(
+        nowPlaying: any NowPlayingControlling = MediaRemoteClient(),
+        appleScript: AppleScriptRunner = AppleScriptRunner(timeLimit: appleScriptTimeLimit)
+    ) {
+        self.mediaRemoteClient = nowPlaying
+        self.appleScript = appleScript
+    }
 
     // MARK: - Backend Selection
 
@@ -149,15 +162,13 @@ final class MediaPlaybackController {
         }
     }
 
-    private static let osascriptPath = "/usr/bin/osascript"
-
     private func pauseViaAppleScript() async {
         pausedApps = []
 
         await withTaskGroup(of: MediaApp?.self) { group in
             for app in MediaApp.allCases {
                 group.addTask {
-                    let result = await self.runAppleScript(app.pauseScript)
+                    let result = await self.appleScript.run(app.pauseScript)
                     return result == "paused" ? app : nil
                 }
             }
@@ -186,36 +197,12 @@ final class MediaPlaybackController {
         await withTaskGroup(of: Void.self) { group in
             for app in appsToResume {
                 group.addTask {
-                    _ = await self.runAppleScript(app.resumeScript)
+                    _ = await self.appleScript.run(app.resumeScript)
                 }
             }
         }
 
         let names = appsToResume.map(\.rawValue).sorted().joined(separator: ", ")
         Logger.audio.info("AppleScript: resumed \(names)")
-    }
-
-    private func runAppleScript(_ source: String) async -> String? {
-        await Task.detached {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: MediaPlaybackController.osascriptPath)
-            process.arguments = ["-e", source]
-
-            let stdout = Pipe()
-            process.standardOutput = stdout
-            process.standardError = Pipe()
-
-            do {
-                try process.run()
-            } catch {
-                Logger.audio.error("Failed to launch osascript: \(error)")
-                return nil as String?
-            }
-
-            process.waitUntilExit()
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
-            return String(data: data, encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }.value
     }
 }
