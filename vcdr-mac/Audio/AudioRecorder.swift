@@ -93,11 +93,13 @@ final class AudioRecorder: AudioRecording {
         let audioFile = tempDir.appendingPathComponent("vcdr_recording_\(UUID().uuidString).wav")
         let startedAt = ContinuousClock.now
 
+        let handle = RecordingHandle()
         do {
             let microphone = try await withThrowingBlockingTask(qos: .userInitiated) {
-                try MicrophoneCapture.start(deviceUID: deviceUID, writingTo: audioFile, startedAt: startedAt)
+                try MicrophoneCapture.start(deviceUID: deviceUID, writingTo: audioFile, startedAt: startedAt) { [weak self] in
+                    Task { @MainActor in self?.recordingLost(handle) }
+                }
             }
-            let handle = RecordingHandle()
             live[handle] = LiveRecording(
                 url: audioFile,
                 microphone: microphone,
@@ -123,6 +125,11 @@ final class AudioRecorder: AudioRecording {
         await recording.microphone?.stop()
         Logger.recording.info("Recording stopped: \(recording.url.lastPathComponent)")
         return recording.url
+    }
+
+    private func recordingLost(_ handle: RecordingHandle) {
+        guard live[handle] != nil else { return }
+        onRecordingLost?(handle)
     }
 
     func showLevels(of handle: RecordingHandle) {

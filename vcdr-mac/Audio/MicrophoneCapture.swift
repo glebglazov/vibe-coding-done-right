@@ -24,6 +24,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
 
     let writer: RecordingFileWriter
     private let engine: AVAudioEngine
+    /// Called on `control` when a restart fails and the engine stays stopped.
+    private let onLost: @Sendable () -> Void
     /// Runs a restart after a configuration change and the stop one at a
     /// time, so a restart can never bring the engine back after a stop.
     private let control = DispatchQueue(label: "vcdr.microphone-capture")
@@ -31,18 +33,25 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     private var isStopped = false
     private var configurationObserver: (any NSObjectProtocol)?
 
-    private init(engine: AVAudioEngine, writer: RecordingFileWriter) {
+    private init(engine: AVAudioEngine, writer: RecordingFileWriter, onLost: @escaping @Sendable () -> Void) {
         self.engine = engine
         self.writer = writer
+        self.onLost = onLost
     }
 
     /// Starts recording into `url` from the device with `deviceUID`, or from
     /// the Mac's default input when there is none or it cannot be found.
+    /// `onLost` hears that the microphone stopped capturing before `stop()`.
     ///
     /// Blocks for up to seconds: the first `inputNode` access sets up the
     /// input unit and `start()` waits on the audio hardware. Call it through
     /// `withThrowingBlockingTask` (ADR-0003).
-    static func start(deviceUID: String?, writingTo url: URL, startedAt: ContinuousClock.Instant) throws -> MicrophoneCapture {
+    static func start(
+        deviceUID: String?,
+        writingTo url: URL,
+        startedAt: ContinuousClock.Instant,
+        onLost: @escaping @Sendable () -> Void
+    ) throws -> MicrophoneCapture {
         let engine = AVAudioEngine()
         guard let inputUnit = engine.inputNode.audioUnit else { throw MicrophoneCaptureError.noInput }
         if let deviceUID {
@@ -50,7 +59,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         }
         let source = describeDevice(of: inputUnit)
         let writer = try RecordingFileWriter(url: url, source: source, startedAt: startedAt)
-        let capture = MicrophoneCapture(engine: engine, writer: writer)
+        let capture = MicrophoneCapture(engine: engine, writer: writer, onLost: onLost)
         try capture.startEngine()
         capture.observeConfigurationChanges()
         Logger.recording.info("Microphone started on \(source)")
@@ -118,6 +127,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             try startEngine()
         } catch {
             Logger.recording.error("Microphone did not restart after a configuration change: \(error)")
+            onLost()
         }
     }
 

@@ -119,6 +119,14 @@ extension CaptureSession {
         }
     }
 
+    /// The microphone stopped capturing on its own. The run stops and
+    /// transcribes what it heard, and the pill says why it stopped.
+    func recordingLost(_ handle: RecordingHandle) {
+        guard case .recording(let run) = state, run.records(handle) else { return }
+        stopRecordingAndTranscribe()
+        panel.setError(Self.microphoneLostMessage)
+    }
+
     /// Ends a run that is preparing to record (nothing was said yet, so this is
     /// a Discard that keeps nothing) or transcribing (a cancel). Safe to call
     /// from any phase.

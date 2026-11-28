@@ -48,6 +48,10 @@ final class CaptureRun {
         audio.showLevels(of: recording)
     }
 
+    func records(_ recording: RecordingHandle) -> Bool {
+        self.recording == recording
+    }
+
     /// Takes charge of the media pause this run holds while it records.
     func own(_ mediaPause: MediaPause) {
         self.mediaPause = mediaPause

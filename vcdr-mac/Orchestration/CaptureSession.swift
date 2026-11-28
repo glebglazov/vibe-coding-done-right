@@ -159,6 +159,7 @@ final class CaptureSession {
     static let preparationNoticeInterval: Duration = .seconds(1)
     static let modelReadinessPollingInterval: Duration = .milliseconds(100)
     static let noAudioMessage = "No audio recorded"
+    static let microphoneLostMessage = "The microphone stopped. Transcribing what it heard."
     static let interruptedTranscriptionMessage = "Transcription stopped before it finished. Try again."
 
     // MARK: - Injected state (stored for internal use)
@@ -276,6 +277,7 @@ final class CaptureSession {
         self.destinationHotkey = DestinationHotkeyManager(registry: deps.hotkeyRegistry)
         wirePanelCallbacks()
         wireDestinationHotkeys()
+        audio.onRecordingLost = { [weak self] in self?.recordingLost($0) }
         observeHotkeySettings()
         // Claiming a combination needs no Accessibility grant, so the toggle is
         // live from launch rather than from whenever the grant arrives.
