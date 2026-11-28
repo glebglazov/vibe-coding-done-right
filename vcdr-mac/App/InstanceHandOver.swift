@@ -39,14 +39,16 @@ nonisolated enum InstanceHandOver {
         forcedTimeLimit: TimeInterval = forcedQuitTimeLimit,
         pollingInterval: TimeInterval = lockPollingInterval
     ) -> Claim {
-        if case .acquired(let lock) = InstanceLock.tryAcquire(at: lockURL) { return .held(lock) }
+        // A VCDR built before the lock holds none, so it is asked even when
+        // the lock is free.
         askToQuit()
-        let deadline = Date(timeIntervalSinceNow: timeLimit)
-        while Date() < deadline {
-            Thread.sleep(forTimeInterval: pollingInterval)
-            if case .acquired(let lock) = InstanceLock.tryAcquire(at: lockURL) { return .held(lock) }
+        if let claim = waitForLock(at: lockURL, until: Date(timeIntervalSinceNow: timeLimit), pollingInterval: pollingInterval) {
+            return claim
         }
-        return .refused
+        Logger.app.warning("The running VCDR did not quit in time; forcing it to quit")
+        forceToQuit()
+        return waitForLock(at: lockURL, until: Date(timeIntervalSinceNow: forcedTimeLimit), pollingInterval: pollingInterval)
+            ?? .refused
     }
 
     /// Asks every other running app with this app's bundle ID to quit.
