@@ -40,6 +40,20 @@ struct RecordingFileWriterTests {
         #expect(abs(frequency - Self.toneFrequency) <= Self.frequencyTolerance)
     }
 
+    @Test("A tone on the second channel only still reaches the mono file")
+    func secondChannelIsKept() throws {
+        let url = Self.temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try RecordingFileWriter(url: url, source: "test", startedAt: .now)
+
+        for _ in 0..<10 { writer.append(Self.tone(inChannels: [1])) }
+        writer.finish()
+
+        let file = try AVAudioFile(forReading: url)
+        let frequency = try Self.dominantFrequency(of: file)
+        #expect(abs(frequency - Self.toneFrequency) <= Self.frequencyTolerance)
+    }
+
     @Test("A recording shorter than Parakeet accepts is padded to one second")
     func shortRecordingIsPadded() throws {
         let url = Self.temporaryURL()
@@ -97,11 +111,11 @@ struct RecordingFileWriterTests {
         return buffer
     }
 
-    /// 100 ms of the tone in both channels. Each buffer holds a whole number
-    /// of cycles (44), so buffers join without a seam.
-    private static func tone() -> AVAudioPCMBuffer {
+    /// 100 ms of the tone in `channels`, silence in the others. Each buffer
+    /// holds a whole number of cycles (44), so buffers join without a seam.
+    private static func tone(inChannels channels: [Int] = Array(0..<Int(deviceChannels))) -> AVAudioPCMBuffer {
         let buffer = silence()
-        for channel in 0..<Int(deviceChannels) {
+        for channel in channels {
             let samples = buffer.floatChannelData![channel]
             for index in 0..<Int(framesPerBuffer) {
                 let phase = 2 * Double.pi * toneFrequency * Double(index) / deviceRate
