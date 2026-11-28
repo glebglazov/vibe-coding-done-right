@@ -105,6 +105,7 @@ final class AudioRecorder: AudioRecording {
             Logger.recording.info("Recording started: \(audioFile.lastPathComponent)")
             return .success(handle)
         } catch {
+            try? FileManager.default.removeItem(at: audioFile)
             Logger.recording.error("Recording setup failed: \(error)")
             return .failure(.unknown)
         }
