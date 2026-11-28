@@ -7,14 +7,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// them after the user closes them and the NSWindow is destroyed).
     var openMainWindow: (@MainActor () -> Void)?
 
-    /// Ends the Capture Session before the app quits, so a recording reaches
-    /// History. Set once the dependencies exist.
+    /// Ends the Capture Session before the app quits, so the run's words
+    /// reach History. Set once the dependencies exist.
     var endCaptureForTermination: (@MainActor () async -> Void)?
 
     /// Delay to allow SwiftUI to finish creating Window scenes on launch
     /// before we attempt to show them via NSWindow APIs.
     private static let sceneCreationGracePeriod: Duration = .milliseconds(300)
-    /// How long a quit waits for a recording to be saved to History. A model
+    /// How long a quit waits for the run's words to reach History. A model
     /// that is not ready yet must not keep the app from quitting, or a newer
     /// VCDR from starting.
     static let terminationHandOffTimeLimit: Duration = .seconds(10)
@@ -26,8 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// A quit while recording, also the one a newer VCDR asks for, saves the
-    /// recording as a Discard first, for at most `terminationHandOffTimeLimit`.
+    /// A quit, also the one a newer VCDR asks for, first lets the Capture
+    /// Session put the run's words in History, for at most
+    /// `terminationHandOffTimeLimit`.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let endCaptureForTermination else { return .terminateNow }
         let reply = TerminationReply(to: sender)
