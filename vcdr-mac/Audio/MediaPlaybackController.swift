@@ -30,7 +30,7 @@ final class MediaPlaybackController {
         case appleScript
     }
 
-    /// Resolved lazily on first `pauseIfNeeded()` call via the adapter's `test` command.
+    /// Resolved lazily on the first pause via the adapter's `test` command.
     private var backend: Backend?
 
     // MARK: - State
@@ -43,7 +43,7 @@ final class MediaPlaybackController {
     }
 
     /// The pause in place: its work, which can still be running, and how many
-    /// recordings still hold it.
+    /// `MediaPause` holds are not let go of yet.
     private struct Pause {
         let work: Task<PausedMedia, Never>
         var holders: Int
@@ -59,12 +59,13 @@ final class MediaPlaybackController {
 
     /// Pauses in the background and returns at once, so recording start is not
     /// held by backend resolution or IPC. While media is paused already, the
-    /// caller joins that pause.
-    func pauseIfNeeded() {
+    /// caller joins that pause. The caller hands the returned hold back to
+    /// `resume(_:)` when it is done with the pause.
+    func pauseIfNeeded() -> MediaPause {
         if var pause {
             pause.holders += 1
             self.pause = pause
-            return
+            return MediaPause()
         }
         let previousResume = lastResume
         let work = Task { [weak self] () -> PausedMedia in
@@ -73,6 +74,7 @@ final class MediaPlaybackController {
             return await self.pauseWhatIsPlaying()
         }
         pause = Pause(work: work, holders: 1)
+        return MediaPause()
     }
 
     /// Pre-warms backend resolution at app launch so the first pause call
@@ -81,10 +83,12 @@ final class MediaPlaybackController {
         _ = await resolveBackend()
     }
 
-    /// Lets go of one hold on the pause. The last one waits for the pause to
-    /// finish, then plays what it stopped. Does nothing when no pause is held.
-    func resumeIfNeeded() async {
-        guard var pause else { return }
+    /// Lets go of `hold`. The last hold waits for the pause to finish, then
+    /// plays what it stopped. A hold already let go of does nothing, so a late
+    /// second resume cannot end a pause that a newer recording holds.
+    func resume(_ hold: MediaPause) async {
+        guard hold.isHeld, var pause else { return }
+        hold.isHeld = false
         pause.holders -= 1
         guard pause.holders == 0 else {
             self.pause = pause
@@ -235,4 +239,11 @@ final class MediaPlaybackController {
         let names = apps.map(\.rawValue).sorted().joined(separator: ", ")
         Logger.audio.info("AppleScript: resumed \(names)")
     }
+}
+
+/// One recording's hold on the media pause, from `pauseIfNeeded()`. Only the
+/// first `resume(_:)` of a hold counts.
+@MainActor
+final class MediaPause {
+    fileprivate var isHeld = true
 }

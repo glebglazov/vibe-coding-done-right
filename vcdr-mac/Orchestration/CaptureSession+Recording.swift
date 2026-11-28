@@ -34,7 +34,11 @@ extension CaptureSession {
             return
         }
 
-        let run = CaptureRun(previousActiveApp: NSWorkspace.shared.frontmostApplication, audio: audio)
+        let run = CaptureRun(
+            previousActiveApp: NSWorkspace.shared.frontmostApplication,
+            audio: audio,
+            media: media
+        )
         transition(to: .preparing(run))
 
         // ADR-0006: the hotkey is never refused for an unready model. Audio
@@ -82,11 +86,11 @@ extension CaptureSession {
             panel.setCursorContextAvailable(isAvailable)
         }
 
-        // Pause media in the background now that audio is capturing. The
-        // controller stores the in-flight task and resumeIfNeeded awaits it,
-        // so a very short recording can't race pause and resume.
+        // Pause media in the background now that audio is capturing. The run
+        // holds the pause, and its resume waits for the pause to finish, so a
+        // very short recording can't race pause and resume.
         if settings.audioSettings.pauseMediaDuringRecording {
-            media.pauseIfNeeded()
+            run.own(media.pauseIfNeeded())
         }
 
         // Notify delegate that recording started
@@ -101,7 +105,6 @@ extension CaptureSession {
     /// Stops the active recording and kicks off transcription.
     func stopRecordingAndTranscribe() {
         guard case .recording(let run) = state else {
-            Task { await media.resumeIfNeeded() }
             if !isTransientRecordingPhase() {
                 indicator.hide()
             }
@@ -111,7 +114,6 @@ extension CaptureSession {
         recordingStartInstant = nil
 
         guard let audioURL = run.stopRecording() else {
-            Task { await media.resumeIfNeeded() }
             transition(to: .error("No audio recorded"))
             panel.setError("No audio recorded")
             scheduleAutoDismiss(after: Self.pillErrorDisplayDuration)
@@ -128,10 +130,7 @@ extension CaptureSession {
 
         Logger.app.info("Recording stopped, transcribing...")
 
-        Task { @MainActor in
-            try? await Task.sleep(for: Self.audioSettleDelayBeforeResume)
-            await self.media.resumeIfNeeded()
-        }
+        run.resumeMedia(after: Self.audioSettleDelayBeforeResume)
 
         processingTask = Task { @MainActor in
             await self.processTranscription(audioURL: audioURL, run: run)
@@ -158,7 +157,6 @@ extension CaptureSession {
             processingTask = nil
         }
 
-        Task { await media.resumeIfNeeded() }
         recordingStartInstant = nil
         overrides.clearAll()
 

@@ -15,14 +15,32 @@ struct MediaPlaybackControllerTests {
         let player = FakeNowPlaying()
         let media = MediaPlaybackController(nowPlaying: player)
 
-        media.pauseIfNeeded()
+        let older = media.pauseIfNeeded()
         #expect(await waitFor { !player.isPlaying })
-        media.pauseIfNeeded()
-        await media.resumeIfNeeded()
+        let newer = media.pauseIfNeeded()
+        await media.resume(older)
         try? await Task.sleep(for: Self.settleDuration)
         #expect(!player.isPlaying)
 
-        await media.resumeIfNeeded()
+        await media.resume(newer)
+        #expect(player.isPlaying)
+    }
+
+    @Test("A pause resumed twice does not end the pause a newer recording holds")
+    func secondResumeOfOnePauseKeepsTheNewerPause() async {
+        let player = FakeNowPlaying()
+        let media = MediaPlaybackController(nowPlaying: player)
+
+        let older = media.pauseIfNeeded()
+        #expect(await waitFor { !player.isPlaying })
+        await media.resume(older)
+        let newer = media.pauseIfNeeded()
+        #expect(await waitFor { !player.isPlaying })
+        await media.resume(older)
+        try? await Task.sleep(for: Self.settleDuration)
+        #expect(!player.isPlaying)
+
+        await media.resume(newer)
         #expect(player.isPlaying)
     }
 
@@ -31,11 +49,11 @@ struct MediaPlaybackControllerTests {
         let player = FakeNowPlaying(holdsPauses: true)
         let media = MediaPlaybackController(nowPlaying: player)
 
-        media.pauseIfNeeded()
+        let older = media.pauseIfNeeded()
         #expect(await waitFor { player.heldPauseCount == 1 })
-        let olderResume = Task { await media.resumeIfNeeded() }
+        let olderResume = Task { await media.resume(older) }
         try? await Task.sleep(for: Self.settleDuration)
-        media.pauseIfNeeded()
+        let newer = media.pauseIfNeeded()
         player.releasePauses()
         await olderResume.value
         try? await Task.sleep(for: Self.settleDuration)
@@ -43,7 +61,7 @@ struct MediaPlaybackControllerTests {
         try? await Task.sleep(for: Self.settleDuration)
         #expect(!player.isPlaying)
 
-        await media.resumeIfNeeded()
+        await media.resume(newer)
         #expect(player.isPlaying)
     }
 

@@ -17,7 +17,6 @@ extension CaptureSession {
         preparationNarrationTask = nil
         recordingStartInstant = nil
         transition(to: .idle)
-        Task { await media.resumeIfNeeded() }
         overrides.clearAll()
         immediateActionTask?.cancel()
         immediateActionTask = nil

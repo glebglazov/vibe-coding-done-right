@@ -20,18 +20,41 @@ final class CaptureRun {
     private(set) var cursorContextRead: Task<Void, Never>?
 
     private let audio: any AudioRecording
+    private let media: MediaPlaybackController
     private var recording: RecordingHandle?
+    private var mediaPause: MediaPause?
     private var appSwitchObserver: NSObjectProtocol?
     private var hasEnded = false
 
-    init(previousActiveApp: NSRunningApplication?, audio: any AudioRecording) {
+    init(
+        previousActiveApp: NSRunningApplication?,
+        audio: any AudioRecording,
+        media: MediaPlaybackController
+    ) {
         self.previousActiveApp = previousActiveApp
         self.audio = audio
+        self.media = media
     }
 
     /// Takes charge of the recording a start began for this run.
     func own(_ recording: RecordingHandle) {
         self.recording = recording
+    }
+
+    /// Takes charge of the media pause this run holds while it records.
+    func own(_ mediaPause: MediaPause) {
+        self.mediaPause = mediaPause
+    }
+
+    /// Lets go of this run's media pause after `delay`. Only the first call
+    /// acts, so a stop and a later cancel of one run resume once.
+    func resumeMedia(after delay: Duration = .zero) {
+        guard let mediaPause else { return }
+        self.mediaPause = nil
+        Task { [media] in
+            try? await Task.sleep(for: delay)
+            await media.resume(mediaPause)
+        }
     }
 
     /// Stops this run's recording and hands over its file. Nil when this run
@@ -43,9 +66,11 @@ final class CaptureRun {
     }
 
     /// Stops what the run started: the app-switch watch, the Cursor Context
-    /// read, and a recording nobody took. Safe to call more than once.
+    /// read, a recording nobody took, and a media pause still held. Safe to
+    /// call more than once.
     func end() {
         hasEnded = true
+        resumeMedia()
         cursorContextRead?.cancel()
         if let appSwitchObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(appSwitchObserver)
