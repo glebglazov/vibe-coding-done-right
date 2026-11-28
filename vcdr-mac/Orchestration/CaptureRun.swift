@@ -9,7 +9,6 @@ final class CaptureRun {
     let conversationID = UUID()
     /// The Initial App.
     let previousActiveApp: NSRunningApplication?
-    private(set) var cursorContext: CursorContext?
     /// Set by a destination hotkey while recording, read when the transcript
     /// is ready.
     var destinationOverrideID: UUID?
@@ -17,7 +16,7 @@ final class CaptureRun {
     /// A stop pressed in "Starting…", applied once the recording has started.
     var pendingStop = false
     /// The Cursor Context read, which finishes after recording starts.
-    private(set) var cursorContextRead: Task<Void, Never>?
+    private var cursorContextRead: Task<CursorContext?, Never>?
 
     private let audio: any AudioRecording
     private let media: MediaPlaybackController
@@ -104,6 +103,12 @@ final class CaptureRun {
 
     // MARK: - Cursor Context
 
+    /// What the Cursor Context read found, once it has finished. Nil when it
+    /// found nothing or never ran.
+    var cursorContext: CursorContext? {
+        get async { await cursorContextRead?.value ?? nil }
+    }
+
     /// Reads the Cursor Context of the Initial App, then watches for a switch
     /// to another app, which makes it stale. `report` hears whether a usable
     /// Cursor Context is there, while the run lasts.
@@ -118,6 +123,7 @@ final class CaptureRun {
         cursorContextRead = Task.detached { [weak self] in
             let cursorContext = await reader.read(bundleIdentifier: bundleID, pid: pid)
             await self?.didRead(cursorContext, from: bundleID, report: report)
+            return cursorContext
         }
     }
 
@@ -127,7 +133,6 @@ final class CaptureRun {
         report: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
         guard !hasEnded else { return }
-        self.cursorContext = cursorContext
         report(cursorContext != nil)
         Logger.recording.info("Cursor context capture: \(cursorContext != nil ? "available" : "unavailable")")
         guard let bundleID else { return }

@@ -48,8 +48,7 @@ extension CaptureSession {
             }
             guard isCurrent(run) else { return }
 
-            // The run is read after the Cursor Context read has stored its result.
-            await run.cursorContextRead?.value
+            let cursorContext = await run.cursorContext
             guard isCurrent(run) else { return }
 
             // Consume a destination override smuggled in by the destination hotkey.
@@ -59,7 +58,7 @@ extension CaptureSession {
             }
 
             let mode = settings.activeMode
-            let input = makeTranscriptionInput(text: rawText, run: run, mode: mode)
+            let input = makeTranscriptionInput(text: rawText, run: run, cursorContext: cursorContext, mode: mode)
 
             // Populate the panel with raw text so the user can see it if they expand.
             panel.populateImmediateActionText(segments: input.inputSegments)
@@ -290,6 +289,7 @@ extension CaptureSession {
     func makeTranscriptionInput(
         text: String,
         run: CaptureRun,
+        cursorContext: CursorContext?,
         mode: Mode
     ) -> TranscriptionInput {
         let destinationID = overrides.resolvedDestinationID(for: mode)
@@ -301,7 +301,7 @@ extension CaptureSession {
             conversationID: run.conversationID,
             destination: destination,
             targetAppPID: run.previousActiveApp?.processIdentifier,
-            cursorContext: run.cursorContext,
+            cursorContext: cursorContext,
             parameterValues: overrides.resolvedParameterValues(for: mode),
             variableEnvironment: settings.variableEnvironment,
             aiAPIKey: settings.storedAPIKey(for: mode.aiProvider),
