@@ -49,7 +49,8 @@ struct CaptureSessionTestEnvironment {
         aiResults: [Result<String, Error>] = [],
         modePreview: Bool = false,
         modeProcessing: ProcessingType = .none,
-        cursorContextReader: any CursorContextReading = CursorContextReader()
+        cursorContextReader: any CursorContextReading = CursorContextReader(),
+        nowPlaying: FakeNowPlaying? = nil
     ) {
         self.mockProvider = mockProvider
         self.alternateProvider = alternateProvider
@@ -59,8 +60,9 @@ struct CaptureSessionTestEnvironment {
         self.userDefaultsSuiteName = suiteName
         let defaults = UserDefaults(suiteName: suiteName)!
         let settings = AppSettings(userDefaults: defaults, secretStore: InMemorySecretStore())
-        // Disable media pause to avoid hanging on MediaRemoteClient resolution in tests.
-        settings.audioSettings = AudioSettings(preferredInputDeviceID: nil, pauseMediaDuringRecording: false)
+        // Media pause runs only against a fake player: the real MediaRemote
+        // client would pause the media of the Mac that runs the tests.
+        settings.audioSettings = AudioSettings(preferredInputDeviceID: nil, pauseMediaDuringRecording: nowPlaying != nil)
         // Disable filler word removal so raw mock text comes through unchanged.
         settings.removeFillerWords = false
 
@@ -136,7 +138,7 @@ struct CaptureSessionTestEnvironment {
                 prepareTranscription: { preparedModels.record($0) },
                 hotkeyRegistry: suspendableRegistry,
                 audio: audioRecorder,
-                media: MediaPlaybackController(),
+                media: MediaPlaybackController(nowPlaying: nowPlaying ?? FakeNowPlaying()),
                 cursorContextReader: cursorContextReader,
                 indicator: recordingIndicator,
                 panel: fakePanel,
