@@ -8,7 +8,8 @@ import os
 /// than a pipe holds still ends. The wait runs on a GCD thread, not on the
 /// cooperative pool (`withThrowingBlockingTask`, ADR-0003). Cancelling the
 /// awaiting task ends the program and every process it started, then throws
-/// `CancellationError`.
+/// `CancellationError`. A program given a time limit is ended the same way
+/// when it runs past it, and the run throws `TimeLimitExceeded`.
 nonisolated enum ChildProcess {
 
     /// Where the program's standard error goes.
@@ -23,10 +24,45 @@ nonisolated enum ChildProcess {
         let output: Data
     }
 
+    struct TimeLimitExceeded: Error {}
+
     static func run(
         executableURL: URL,
         arguments: [String],
         environment: [String: String]? = nil,
+        standardError: StandardError,
+        timeLimit: Duration? = nil
+    ) async throws -> Termination {
+        guard let timeLimit else {
+            return try await runToEnd(
+                executableURL: executableURL, arguments: arguments,
+                environment: environment, standardError: standardError
+            )
+        }
+        return try await withThrowingTaskGroup(of: Termination?.self) { group in
+            group.addTask {
+                try await runToEnd(
+                    executableURL: executableURL, arguments: arguments,
+                    environment: environment, standardError: standardError
+                )
+            }
+            group.addTask {
+                try await Task.sleep(for: timeLimit)
+                return nil
+            }
+            // Whichever comes second is cancelled: a late program is ended.
+            defer { group.cancelAll() }
+            guard let termination = try await group.next() ?? nil else {
+                throw TimeLimitExceeded()
+            }
+            return termination
+        }
+    }
+
+    private static func runToEnd(
+        executableURL: URL,
+        arguments: [String],
+        environment: [String: String]?,
         standardError: StandardError
     ) async throws -> Termination {
         let group = ProcessGroup()

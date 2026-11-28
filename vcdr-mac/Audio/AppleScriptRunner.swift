@@ -9,26 +9,21 @@ struct AppleScriptRunner: Sendable {
     let timeLimit: Duration
 
     func run(_ source: String) async -> String? {
-        await Task.detached {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: Self.osascriptPath)
-            process.arguments = ["-e", source]
-
-            let stdout = Pipe()
-            process.standardOutput = stdout
-            process.standardError = Pipe()
-
-            do {
-                try process.run()
-            } catch {
-                Logger.audio.error("Failed to launch osascript: \(error)")
-                return nil as String?
-            }
-
-            process.waitUntilExit()
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
-            return String(data: data, encoding: .utf8)?
+        do {
+            let termination = try await ChildProcess.run(
+                executableURL: URL(fileURLWithPath: Self.osascriptPath),
+                arguments: ["-e", source],
+                standardError: .discarded,
+                timeLimit: timeLimit
+            )
+            return String(data: termination.output, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-        }.value
+        } catch is ChildProcess.TimeLimitExceeded {
+            Logger.audio.error("osascript ran past \(timeLimit) and was ended")
+            return nil
+        } catch {
+            Logger.audio.error("Failed to run osascript: \(error)")
+            return nil
+        }
     }
 }

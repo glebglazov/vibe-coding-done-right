@@ -2,6 +2,9 @@ import Foundation
 import AppKit
 import OSLog
 
+/// Pauses the media that plays while a recording runs, and plays it again
+/// when the last recording that holds the pause ends. A resume only ends the
+/// pause it was given; a newer recording's pause stays in place.
 @MainActor
 final class MediaPlaybackController {
     /// How long a pause or resume AppleScript may run before it is ended. A
@@ -11,12 +14,13 @@ final class MediaPlaybackController {
     private let mediaRemoteClient: any NowPlayingControlling
     private let appleScript: AppleScriptRunner
 
-    init(
-        nowPlaying: any NowPlayingControlling = MediaRemoteClient(),
-        appleScript: AppleScriptRunner = AppleScriptRunner(timeLimit: appleScriptTimeLimit)
-    ) {
+    convenience init() {
+        self.init(nowPlaying: MediaRemoteClient())
+    }
+
+    init(nowPlaying: any NowPlayingControlling) {
         self.mediaRemoteClient = nowPlaying
-        self.appleScript = appleScript
+        self.appleScript = AppleScriptRunner(timeLimit: Self.appleScriptTimeLimit)
     }
 
     // MARK: - Backend Selection
@@ -29,36 +33,46 @@ final class MediaPlaybackController {
     /// Resolved lazily on first `pauseIfNeeded()` call via the adapter's `test` command.
     private var backend: Backend?
 
-    // MARK: - State tracking
+    // MARK: - State
 
-    /// MediaRemote backend: whether we sent a pause command this session.
-    private var didPauseViaMediaRemote = false
-    /// AppleScript backend: which specific apps we paused this session.
-    private var pausedApps: Set<MediaApp> = []
-    /// In-flight pause task (if any). `resumeIfNeeded` awaits it before resuming
-    /// so a very short recording can't race pause/resume.
-    private var activePauseTask: Task<Void, Never>?
+    /// What one pause stopped, so that its resume plays exactly that again.
+    private enum PausedMedia {
+        case nothing
+        case nowPlaying
+        case apps(Set<MediaApp>)
+    }
+
+    /// The pause in place: its work, which can still be running, and how many
+    /// recordings still hold it.
+    private struct Pause {
+        let work: Task<PausedMedia, Never>
+        var holders: Int
+    }
+
+    /// Nil when no recording holds media paused.
+    private var pause: Pause?
+    /// The resume that ended the last pause. A new pause waits for it, so it
+    /// sees what really plays instead of media that is about to play again.
+    private var lastResume: Task<Void, Never>?
 
     // MARK: - Pause / Resume
 
-    /// Kicks off pause in the background. Returns immediately so the caller
-    /// (recording start) is not blocked by backend resolution or IPC.
-    /// ``resumeIfNeeded`` awaits completion internally.
+    /// Pauses in the background and returns at once, so recording start is not
+    /// held by backend resolution or IPC. While media is paused already, the
+    /// caller joins that pause.
     func pauseIfNeeded() {
-        activePauseTask = Task { [weak self] in
-            guard let self else { return }
-            let start = ContinuousClock.now
-            let backend = await self.resolveBackend()
-            Logger.audio.info("pauseIfNeeded: resolveBackend done (+\(start.duration(to: .now)))")
-
-            switch backend {
-            case .mediaRemote:
-                await self.pauseViaMediaRemote()
-            case .appleScript:
-                await self.pauseViaAppleScript()
-            }
-            Logger.audio.info("pauseIfNeeded: complete (+\(start.duration(to: .now)))")
+        if var pause {
+            pause.holders += 1
+            self.pause = pause
+            return
         }
+        let previousResume = lastResume
+        let work = Task { [weak self] () -> PausedMedia in
+            await previousResume?.value
+            guard let self else { return .nothing }
+            return await self.pauseWhatIsPlaying()
+        }
+        pause = Pause(work: work, holders: 1)
     }
 
     /// Pre-warms backend resolution at app launch so the first pause call
@@ -67,19 +81,50 @@ final class MediaPlaybackController {
         _ = await resolveBackend()
     }
 
-    /// Resumes playback in any apps that were paused by ``pauseIfNeeded()``.
-    /// Awaits any still-in-flight pause first to avoid racing the commands.
+    /// Lets go of one hold on the pause. The last one waits for the pause to
+    /// finish, then plays what it stopped. Does nothing when no pause is held.
     func resumeIfNeeded() async {
-        await activePauseTask?.value
-        activePauseTask = nil
+        guard var pause else { return }
+        pause.holders -= 1
+        guard pause.holders == 0 else {
+            self.pause = pause
+            return
+        }
+        self.pause = nil
+        let work = pause.work
+        let resume = Task { [weak self] in
+            let paused = await work.value
+            await self?.resume(paused)
+        }
+        lastResume = resume
+        await resume.value
+    }
 
-        guard let backend else { return }
+    private func pauseWhatIsPlaying() async -> PausedMedia {
+        let start = ContinuousClock.now
+        let backend = await resolveBackend()
+        Logger.audio.info("pauseIfNeeded: resolveBackend done (+\(start.duration(to: .now)))")
 
+        let paused: PausedMedia
         switch backend {
         case .mediaRemote:
-            await resumeViaMediaRemote()
+            paused = await pauseViaMediaRemote()
         case .appleScript:
-            await resumeViaAppleScript()
+            paused = await pauseViaAppleScript()
+        }
+        Logger.audio.info("pauseIfNeeded: complete (+\(start.duration(to: .now)))")
+        return paused
+    }
+
+    private func resume(_ paused: PausedMedia) async {
+        switch paused {
+        case .nothing:
+            return
+        case .nowPlaying:
+            await mediaRemoteClient.play()
+            Logger.audio.info("MediaRemote: resumed playback")
+        case .apps(let apps):
+            await resumeViaAppleScript(apps)
         }
     }
 
@@ -103,27 +148,17 @@ final class MediaPlaybackController {
 
     // MARK: - MediaRemote Backend
 
-    private func pauseViaMediaRemote() async {
-        didPauseViaMediaRemote = false
-
+    private func pauseViaMediaRemote() async -> PausedMedia {
         let getNowPlayingStart = ContinuousClock.now
         guard let nowPlaying = await mediaRemoteClient.getNowPlaying(),
               nowPlaying.isPlaying else {
             Logger.audio.info("MediaRemote: nothing playing, skipping pause (+\(getNowPlayingStart.duration(to: .now)) for getNowPlaying)")
-            return
+            return .nothing
         }
 
         await mediaRemoteClient.pause()
-        didPauseViaMediaRemote = true
         Logger.audio.info("MediaRemote: paused (\(nowPlaying.title ?? "unknown"))")
-    }
-
-    private func resumeViaMediaRemote() async {
-        guard didPauseViaMediaRemote else { return }
-        didPauseViaMediaRemote = false
-
-        await mediaRemoteClient.play()
-        Logger.audio.info("MediaRemote: resumed playback")
+        return .nowPlaying
     }
 
     // MARK: - AppleScript Backend (fallback)
@@ -162,9 +197,8 @@ final class MediaPlaybackController {
         }
     }
 
-    private func pauseViaAppleScript() async {
-        pausedApps = []
-
+    private func pauseViaAppleScript() async -> PausedMedia {
+        var pausedApps: Set<MediaApp> = []
         await withTaskGroup(of: MediaApp?.self) { group in
             for app in MediaApp.allCases {
                 group.addTask {
@@ -182,27 +216,23 @@ final class MediaPlaybackController {
 
         if pausedApps.isEmpty {
             Logger.audio.info("AppleScript: no media apps were playing, nothing paused")
-        } else {
-            let names = pausedApps.map(\.rawValue).sorted().joined(separator: ", ")
-            Logger.audio.info("AppleScript: paused \(names)")
+            return .nothing
         }
+        let names = pausedApps.map(\.rawValue).sorted().joined(separator: ", ")
+        Logger.audio.info("AppleScript: paused \(names)")
+        return .apps(pausedApps)
     }
 
-    private func resumeViaAppleScript() async {
-        guard !pausedApps.isEmpty else { return }
-
-        let appsToResume = pausedApps
-        pausedApps = []
-
+    private func resumeViaAppleScript(_ apps: Set<MediaApp>) async {
         await withTaskGroup(of: Void.self) { group in
-            for app in appsToResume {
+            for app in apps {
                 group.addTask {
                     _ = await self.appleScript.run(app.resumeScript)
                 }
             }
         }
 
-        let names = appsToResume.map(\.rawValue).sorted().joined(separator: ", ")
+        let names = apps.map(\.rawValue).sorted().joined(separator: ", ")
         Logger.audio.info("AppleScript: resumed \(names)")
     }
 }
