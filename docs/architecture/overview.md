@@ -43,7 +43,7 @@ simulates Cmd+V through a CGEvent) never runs. Do the same in any new test —
 assert against Copy, a bash destination, or the recorded history, never against
 a real paste.
 
-Tests run as a hosted unit test bundle inside the app process (`BUNDLE_LOADER`). The app detects `XCTestBundlePath` and skips heavy initialization (CoreML model loading, audio device enumeration) so the test host launches fast.
+Tests run as a hosted unit test bundle inside the app process (`BUNDLE_LOADER`). When the app sees `XCTestBundlePath`, it starts an empty test host instead of VCDR: it builds no `AppDependencies`, so it claims no hotkey and loads no model, it does not take the instance lock or ask the running VCDR to quit, and its log goes to a temporary directory. The test host shares the bundle ID and the Application Support folder of the VCDR you run, so it must leave both alone.
 
 Parallel testing is disabled in the scheme — tests share `UserDefaults` state via `StyleRegistry` and other components.
 

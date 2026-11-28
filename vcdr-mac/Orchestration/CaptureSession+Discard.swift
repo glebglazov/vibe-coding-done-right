@@ -72,7 +72,13 @@ extension CaptureSession {
 
 extension CaptureSession {
 
-    /// The app is about to quit. Returns when what the session holds may be
-    /// lost.
-    func endForTermination() async {}
+    /// The app is about to quit. A recording ends as a Discard, so its words
+    /// still reach History; this returns once every Discard so far is saved
+    /// or dropped, and the process may go.
+    func endForTermination() async {
+        if case .recording = state {
+            discardRecording()
+        }
+        await discardedCaptures.awaitFinalizations()
+    }
 }

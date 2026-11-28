@@ -25,6 +25,10 @@ protocol DiscardedCaptureFinalizer: AnyObject {
     /// Starts to transcribe the audio verbatim and, when it holds speech, to
     /// save it to History. Deletes the audio file in every case.
     func finalize(_ capture: DiscardedCapture) -> Task<DiscardOutcome, Never>
+
+    /// Returns once every discarded recording started so far is saved or
+    /// dropped.
+    func awaitFinalizations() async
 }
 
 @MainActor
@@ -61,8 +65,6 @@ final class VerbatimDiscardedCaptureFinalizer: DiscardedCaptureFinalizer {
         return task
     }
 
-    /// Returns once every discarded recording started so far is saved or
-    /// dropped.
     func awaitFinalizations() async {
         for task in Array(inFlight.values) {
             _ = await task.value

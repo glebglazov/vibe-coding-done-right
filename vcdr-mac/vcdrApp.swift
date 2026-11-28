@@ -7,15 +7,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// them after the user closes them and the NSWindow is destroyed).
     var openMainWindow: (@MainActor () -> Void)?
 
+    /// Ends the Capture Session before the app quits, so a recording reaches
+    /// History. Set once the dependencies exist.
+    var endCaptureForTermination: (@MainActor () async -> Void)?
+
     /// Delay to allow SwiftUI to finish creating Window scenes on launch
     /// before we attempt to show them via NSWindow APIs.
     private static let sceneCreationGracePeriod: Duration = .milliseconds(300)
+    /// How long a quit waits for a recording to be saved to History. A model
+    /// that is not ready yet must not keep the app from quitting, or a newer
+    /// VCDR from starting.
+    static let terminationHandOffTimeLimit: Duration = .seconds(10)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task { @MainActor in
             try? await Task.sleep(for: Self.sceneCreationGracePeriod)
             showMainWindow()
         }
+    }
+
+    /// A quit while recording, also the one a newer VCDR asks for, saves the
+    /// recording as a Discard first, for at most `terminationHandOffTimeLimit`.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let endCaptureForTermination else { return .terminateNow }
+        let reply = TerminationReply(to: sender)
+        Task { @MainActor in
+            await endCaptureForTermination()
+            reply.send()
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.terminationHandOffTimeLimit)
+            guard !reply.isSent else { return }
+            Logger.app.warning("Quit did not wait longer for the recording to be saved")
+            reply.send()
+        }
+        return .terminateLater
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -46,12 +72,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// The answer to one `applicationShouldTerminate`, sent once.
+@MainActor
+private final class TerminationReply {
+    private let application: NSApplication
+    private(set) var isSent = false
+
+    init(to application: NSApplication) {
+        self.application = application
+    }
+
+    func send() {
+        guard !isSent else { return }
+        isSent = true
+        application.reply(toApplicationShouldTerminate: true)
+    }
+}
+
+/// Starts VCDR as the only VCDR process, or the app that hosts the unit tests,
+/// which leaves the running VCDR and its files alone.
 @main
+enum VCDRLaunch {
+    /// What Xcode sets in the environment of the app it hosts tests in. Any one
+    /// of them is enough: a test host taken for VCDR would ask the VCDR the
+    /// person runs to quit.
+    private static let testHostEnvironmentKeys = [
+        "XCTestBundlePath", "XCTestConfigurationFilePath", "XCTestSessionIdentifier",
+    ]
+
+    private static var isTestHost: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return testHostEnvironmentKeys.contains { environment[$0] != nil }
+    }
+
+    static func main() {
+        if isTestHost {
+            #if DEBUG
+            LogBuffer.redirectForTestHost(
+                to: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("vcdr-test-host-logs-\(UUID().uuidString)")
+            )
+            #endif
+            TestHostApp.main()
+            return
+        }
+        guard let lock = InstanceHandOver.claim(
+            lockURL: InstanceLock.defaultURL,
+            askToQuit: InstanceHandOver.askOtherInstancesToQuit
+        ) else {
+            Logger.app.error("Another VCDR did not quit; this one quits instead")
+            return
+        }
+        withExtendedLifetime(lock) {
+            vcdrApp.main()
+        }
+    }
+}
+
+/// The app the unit tests run in: no dependencies, so no hotkey, no model
+/// and no recording of its own.
+private struct TestHostApp: App {
+    var body: some Scene {
+        Settings { EmptyView() }
+    }
+}
+
 struct vcdrApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @State private var dependencies = AppDependencies()
-
-    static let isTestHost = ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
 
     var body: some Scene {
         MenuBarExtra {
@@ -60,6 +148,7 @@ struct vcdrApp: App {
             MenuBarLabel(
                 iconName: dependencies.session.status.menuBarIcon,
                 phase: dependencies.session.status.phase,
+                session: dependencies.session,
                 appDelegate: appDelegate
             )
         }
@@ -67,7 +156,6 @@ struct vcdrApp: App {
         Window("VCDR", id: "main") {
             MainWindowView(dependencies: dependencies)
                 .task {
-                    guard !Self.isTestHost else { return }
                     await dependencies.initialize()
                 }
         }
@@ -78,11 +166,12 @@ struct vcdrApp: App {
 
 /// The menu bar icon and optional style label. Because label views are created eagerly
 /// (they must render the icon), this is used to capture SwiftUI's `openWindow` action
-/// and hand it to the AppDelegate so it can open windows from non-view contexts
-/// (dock clicks, launch).
+/// and the Capture Session and hand them to the AppDelegate, so it can open windows
+/// from non-view contexts (dock clicks, launch) and end the session on a quit.
 private struct MenuBarLabel: View {
     let iconName: String
     let phase: CaptureSession.Status.Phase
+    let session: CaptureSession
     let appDelegate: AppDelegate
     @Environment(\.openWindow) private var openWindow
 
@@ -105,6 +194,9 @@ private struct MenuBarLabel: View {
             .onAppear {
                 appDelegate.openMainWindow = { [openWindow] in
                     openWindow(id: "main")
+                }
+                appDelegate.endCaptureForTermination = { [session] in
+                    await session.endForTermination()
                 }
             }
     }
