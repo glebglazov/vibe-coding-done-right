@@ -27,10 +27,10 @@ struct BashRunnerTests {
         #expect(output.allSatisfy { $0 == "a" })
     }
 
-    @Test("A cancelled command ends promptly, and so does the process it started")
-    func cancelEndsTheCommandAndItsChild() async throws {
+    @Test("A cancelled command ends promptly, and so does a process its child started")
+    func cancelEndsTheCommandAndItsGrandchild() async throws {
         let childPidFile = Self.temporaryFile()
-        let run = RunWatch(command: "sleep 30 & echo $! > \(childPidFile.path); wait")
+        let run = RunWatch(command: "bash -c 'sleep 30 & echo $! > \(childPidFile.path); wait' & wait")
         #expect(await waitFor { Self.pid(recordedIn: childPidFile) != nil })
         let childPid = try #require(Self.pid(recordedIn: childPidFile))
         defer { kill(childPid, SIGKILL) }
