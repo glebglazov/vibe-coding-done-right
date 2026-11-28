@@ -98,6 +98,33 @@ struct CaptureSessionRunOwnershipTests {
         #expect(env.audioRecorder.liveFiles.isEmpty)
     }
 
+    @Test(
+        "The waveform shows the current run's recording after a cancelled run's late start is stopped",
+        arguments: StartOrder.allCases
+    )
+    @MainActor
+    func waveformFollowsTheCurrentRun(order: StartOrder) async throws {
+        let env = CaptureSessionTestEnvironment()
+        defer { env.cleanup() }
+        env.audioRecorder.holdsStartsOpen = true
+
+        env.session.toggle()
+        #expect(await waitUntil { env.audioRecorder.heldStartCount == 1 })
+        env.session.cancel()
+        env.session.toggle()
+        #expect(await waitUntil { env.audioRecorder.heldStartCount == 2 })
+
+        let releaseOrder = order == .cancelledRunFirst ? [0, 1] : [1, 0]
+        for index in releaseOrder {
+            env.audioRecorder.releaseStart(index)
+            try await Task.sleep(for: Self.settleDuration)
+        }
+
+        let newRunFile = try #require(env.audioRecorder.startedFiles.last)
+        #expect(env.audioRecorder.meteredFile == newRunFile)
+        env.session.cancel()
+    }
+
     @Test("A stop pressed while the recording starts stops it once it has started")
     @MainActor
     func stopPressedWhileStartingIsApplied() async {
