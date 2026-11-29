@@ -13,15 +13,17 @@ enum AIProviderFactory {
     /// On-device providers should not retry, if one is added later.
     static let onDeviceMaxAttempts = 1
 
-    /// Builds the cascade for `mode`, using the AI Provider's stored API key directly.
+    /// Builds the cascade for `mode`, using the AI Provider's stored API key directly
+    /// and the model picked for that provider.
     /// The key is the AI Provider's single source of truth — never resolved from a
     /// Variable. See `docs/adr/0001-ai-provider-key-source-of-truth.md`.
     static func make(
         for mode: Mode,
-        apiKey: String
+        apiKey: String,
+        model: String
     ) -> ProviderCascade {
         let provider = mode.aiProvider
-        let primary = provider.makeAdapter(apiKey: apiKey)
+        let primary = provider.makeAdapter(apiKey: apiKey, model: model)
 
         return ProviderCascade(
             primary: primary,

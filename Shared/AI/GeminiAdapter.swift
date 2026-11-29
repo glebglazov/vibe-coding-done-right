@@ -4,25 +4,28 @@ import Foundation
 /// platform `GeminiProvider` copies it consolidates — same endpoint, model,
 /// parse, and error mapping, including omitting `systemInstruction` when the
 /// system prompt is empty. Stays platform-agnostic (Foundation / URLSession only
-/// — no AppKit/UIKit). Phase 1 keeps the default model ID hardcoded.
+/// — no AppKit/UIKit). The model is the one picked on the provider's screen.
 struct GeminiAdapter: LLMAdapter {
     let apiKey: String
+    var model: String = CloudAIBackend.gemini.defaultModel
 
     var displayName: String { CloudAIBackend.gemini.displayName }
 
     private static let endpoint = "https://generativelanguage.googleapis.com/v1beta/models"
-    private static let defaultModel = "gemini-3.1-flash-lite"
     private static let defaultMaxTokens = 1024
     private static let requestTimeout: TimeInterval = 30
 
     func process(text: String, systemPrompt: String) async throws -> String {
         guard !apiKey.isEmpty else { throw CloudAIClientError.missingAPIKey(provider: .gemini) }
 
-        let model = Self.defaultModel
-        var components = URLComponents(string: "\(Self.endpoint)/\(model):generateContent")!
-        components.queryItems = [URLQueryItem(name: "key", value: apiKey)]
+        // A typed model ID reaches the path as it was typed, so it is encoded
+        // rather than trusted to form a valid URL.
+        let path = URL(string: Self.endpoint)!.appendingPathComponent("\(model):generateContent")
+        var components = URLComponents(url: path, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "key", value: apiKey)]
+        guard let url = components?.url else { throw CloudAIClientError.invalidResponse(provider: .gemini) }
 
-        var request = URLRequest(url: components.url!)
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = Self.requestTimeout

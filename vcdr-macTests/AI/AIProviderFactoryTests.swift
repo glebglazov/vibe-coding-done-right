@@ -17,10 +17,12 @@ struct AIProviderFactoryTests {
 
         let provider = AIProviderFactory.make(
             for: mode,
-            apiKey: "secret-key"
+            apiKey: "secret-key",
+            model: "picked-model"
         )
 
         #expect(provider.primary is AnthropicAdapter)
+        #expect((provider.primary as? AnthropicAdapter)?.model == "picked-model")
         #expect(provider.fallback == nil)
         #expect(provider.maxAttempts == AIProviderFactory.cloudMaxAttempts)
         #expect(provider.timeout == AIProviderFactory.processingTimeout)
@@ -54,16 +56,18 @@ struct AIProviderFactoryTests {
 
         let openAI = AIProviderFactory.make(
             for: openAIMode,
-            apiKey: "secret-key"
+            apiKey: "secret-key",
+            model: "picked-model"
         )
         let gemini = AIProviderFactory.make(
             for: geminiMode,
-            apiKey: "secret-key"
+            apiKey: "secret-key",
+            model: "picked-model"
         )
 
         #expect(openAI.primary is OpenAIAdapter)
         #expect(gemini.primary is GeminiAdapter)
-        #expect(AIProviderFactory.make(for: openRouterMode, apiKey: "secret-key").primary is OpenRouterAdapter)
+        #expect(AIProviderFactory.make(for: openRouterMode, apiKey: "secret-key", model: "picked-model").primary is OpenRouterAdapter)
     }
 
     @Test("hung provider times out and pipeline substitutes local text")

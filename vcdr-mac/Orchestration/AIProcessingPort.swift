@@ -30,6 +30,9 @@ protocol AIProcessingPort: Sendable {
 /// through `AIProviderFactory` so the initial call and retry path share the
 /// same timeout/retry/fallback policy.
 struct AIProcessingAdapter: AIProcessingPort {
+    /// Where the model picked for each AI Provider is read from.
+    var models = ProviderModelChoice()
+
     func process(
         structuredText: String,
         mode: Mode,
@@ -40,7 +43,8 @@ struct AIProcessingAdapter: AIProcessingPort {
         let systemPrompt = Self.systemPrompt(for: mode, spellingHints: spellingHints)
         let provider = AIProviderFactory.make(
             for: mode,
-            apiKey: apiKey
+            apiKey: apiKey,
+            model: models.model(for: mode.aiProvider)
         )
         return try await provider.process(
             text: structuredText,

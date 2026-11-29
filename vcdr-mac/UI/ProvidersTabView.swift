@@ -72,8 +72,19 @@ private struct ProviderRowView: View {
 struct ProviderDetailView: View {
     let provider: AIProvider
     @Binding var apiKey: String
+    @State private var modelPicker: ModelPicker
     @State private var isEditing = false
     @FocusState private var isFocused: Bool
+
+    init(provider: AIProvider, modelChoice: ProviderModelChoice, apiKey: Binding<String>) {
+        self.provider = provider
+        self._apiKey = apiKey
+        self._modelPicker = State(initialValue: ModelPicker(
+            backend: provider,
+            choice: modelChoice,
+            lister: CloudModelLister(backend: provider)
+        ))
+    }
 
     var body: some View {
         Form {
@@ -102,6 +113,8 @@ struct ProviderDetailView: View {
             }
 
             if !apiKey.isEmpty {
+                ProviderModelSection(picker: modelPicker, apiKey: apiKey)
+
                 Section {
                     Button("Remove Key", role: .destructive) {
                         apiKey = ""
