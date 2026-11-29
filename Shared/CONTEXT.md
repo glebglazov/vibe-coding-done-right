@@ -23,7 +23,7 @@ Platform-owned policy that picks the primary LLM Adapter, resolves API keys, and
 _Avoid_: provider factory, LLM routing, adapter wiring
 
 **Model Catalog**:
-The proposed model choices for a given AI backend. Shared owns the base cloud catalog; each platform may append its own entries at composition time without forking the shared list.
+The models a given cloud AI backend offers right now, fetched live from the backend's models endpoint each time its picker opens (ADR-0031). The person picks one per backend; a backend with no pick asks for its default model.
 _Avoid_: model enum, hardcoded default, provider config
 
 **Model Catalog Extension**:
@@ -35,7 +35,7 @@ Base entries come first, then platform extensions. When `(backend, modelId)` dup
 _Avoid_: append-only duplicates, shared-wins override, global registry mutation
 
 **Cloud AI Backend**:
-The shared backend identity for HTTP cloud providers: Anthropic, OpenAI, and Gemini. Shared adapters, Model Catalog entries, and cloud-side errors use this — not platform-only backends.
+The shared backend identity for HTTP cloud providers: Anthropic, OpenAI, Gemini, and OpenRouter. Shared adapters, Model Catalog entries, and cloud-side errors use this — not platform-only backends.
 _Avoid_: AIProvider, full backend list, selectable provider enum
 
 **Platform Backend Registration**:
