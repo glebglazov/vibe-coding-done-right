@@ -3,15 +3,14 @@ import Foundation
 /// Anthropic Messages API adapter. Behavior is identical to the platform
 /// `AnthropicProvider` copies it consolidates — same endpoint, model, parse, and
 /// error mapping. Stays platform-agnostic (Foundation / URLSession only — no
-/// AppKit/UIKit). Phase 1 keeps the default model ID hardcoded; model selection
-/// arrives with the Model Catalog in Phase 2.
+/// AppKit/UIKit). The model is the one picked on the provider's screen.
 struct AnthropicAdapter: LLMAdapter {
     let apiKey: String
+    var model: String = CloudAIBackend.anthropic.defaultModel
 
     var displayName: String { CloudAIBackend.anthropic.displayName }
 
     private static let endpoint = "https://api.anthropic.com/v1/messages"
-    private static let defaultModel = "claude-haiku-4-5-20251001"
     private static let defaultMaxTokens = 1024
     private static let requestTimeout: TimeInterval = 30
 
@@ -26,7 +25,7 @@ struct AnthropicAdapter: LLMAdapter {
         request.timeoutInterval = Self.requestTimeout
 
         let body: [String: Any] = [
-            "model": Self.defaultModel,
+            "model": model,
             "max_tokens": Self.defaultMaxTokens,
             "system": systemPrompt,
             "messages": [["role": "user", "content": text]]

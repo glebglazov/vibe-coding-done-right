@@ -50,6 +50,7 @@ struct AIProviderFactoryTests {
         let cascade = AIProviderFactory.make(
             provider: provider,
             apiKey: "secret",
+            model: "picked-model",
             afmFallbackEnabled: false,
             isAFMAvailable: false
         )
@@ -65,6 +66,7 @@ struct AIProviderFactoryTests {
         let cascade = AIProviderFactory.make(
             provider: .apple,
             apiKey: "",
+            model: "picked-model",
             afmFallbackEnabled: true,
             isAFMAvailable: true
         )
@@ -84,6 +86,7 @@ struct AIProviderFactoryTests {
         let cascade = AIProviderFactory.make(
             provider: .anthropic,
             apiKey: "secret",
+            model: "picked-model",
             afmFallbackEnabled: enabled,
             isAFMAvailable: available
         )

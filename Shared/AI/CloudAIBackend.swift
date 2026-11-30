@@ -25,6 +25,16 @@ enum CloudAIBackend: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// The model asked for until the person picks another on the provider's screen.
+    var defaultModel: String {
+        switch self {
+        case .anthropic: "claude-haiku-4-5-20251001"
+        case .openai: "gpt-4o-mini"
+        case .gemini: "gemini-3.1-flash-lite"
+        case .openrouter: "openai/gpt-4o-mini"
+        }
+    }
+
     /// The environment / settings variable name that holds this backend's API key.
     var apiKeyVariableName: String {
         switch self {
@@ -39,12 +49,12 @@ enum CloudAIBackend: String, Codable, CaseIterable, Sendable {
     /// own request shape, response decode, and missing-key validation. This is
     /// the cloud adapter factory convenience the PRD places on Cloud AI Backend —
     /// platform AI Provider Selection calls it once it has resolved the key.
-    func makeAdapter(apiKey: String) -> any LLMAdapter {
+    func makeAdapter(apiKey: String, model: String) -> any LLMAdapter {
         switch self {
-        case .anthropic: AnthropicAdapter(apiKey: apiKey)
-        case .openai: OpenAIAdapter(apiKey: apiKey)
-        case .gemini: GeminiAdapter(apiKey: apiKey)
-        case .openrouter: OpenRouterAdapter(apiKey: apiKey)
+        case .anthropic: AnthropicAdapter(apiKey: apiKey, model: model)
+        case .openai: OpenAIAdapter(apiKey: apiKey, model: model)
+        case .gemini: GeminiAdapter(apiKey: apiKey, model: model)
+        case .openrouter: OpenRouterAdapter(apiKey: apiKey, model: model)
         }
     }
 }

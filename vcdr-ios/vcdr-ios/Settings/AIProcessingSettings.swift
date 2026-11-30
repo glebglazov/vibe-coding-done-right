@@ -149,6 +149,14 @@ enum AIProcessingSettings {
         }
     }
 
+    /// The model picked for a cloud provider on its screen. Apple has no choice of model.
+    static func model(for provider: AIProvider) -> String {
+        switch provider {
+        case .cloud(let backend): ProviderModelChoice().model(for: backend)
+        case .apple: ""
+        }
+    }
+
     /// Stores a cloud backend's API key — the one write path for keys the app holds.
     @MainActor
     static func setAPIKey(_ key: String, for backend: CloudAIBackend) {

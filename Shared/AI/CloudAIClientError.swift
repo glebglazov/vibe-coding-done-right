@@ -18,6 +18,17 @@ enum CloudAIClientError: LocalizedError {
     case apiError(provider: CloudAIBackend, statusCode: Int, message: String)
     case invalidResponse(provider: CloudAIBackend)
 
+    /// The message a cloud backend put in an error body. Every backend here
+    /// answers a failure with `{"error": {"message": …}}`.
+    static func apiMessage(in data: Data) -> String {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let error = json["error"] as? [String: Any],
+              let message = error["message"] as? String else {
+            return "Unknown error"
+        }
+        return message
+    }
+
     var errorDescription: String? {
         switch self {
         case .missingAPIKey(let provider):

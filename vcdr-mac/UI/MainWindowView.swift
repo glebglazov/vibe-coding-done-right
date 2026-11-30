@@ -234,6 +234,7 @@ struct MainWindowView: View {
                 .navigationDestination(for: AIProvider.self) { provider in
                     ProviderDetailView(
                         provider: provider,
+                        modelChoice: dependencies.providerModels,
                         apiKey: Binding(
                             get: { dependencies.settings.apiKey(for: provider) },
                             set: { dependencies.settings.setAPIKey($0, for: provider) }

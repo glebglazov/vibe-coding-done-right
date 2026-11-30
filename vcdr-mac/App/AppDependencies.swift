@@ -7,6 +7,8 @@ import OSLog
 @Observable
 final class AppDependencies {
     let settings: AppSettings
+    /// The model each AI Provider is asked for, picked on the provider's screen.
+    let providerModels = ProviderModelChoice()
     /// Every Transcription Model's provider, kept for the process lifetime.
     private let transcriptionProviders: TranscriptionProviderRegistry
     /// What this device has installed, and where a model is added or removed.
@@ -133,13 +135,13 @@ final class AppDependencies {
             history: history,
             settings: settings,
             substitutionStore: substitutions,
-            aiPort: AIProcessingAdapter(),
+            aiPort: AIProcessingAdapter(models: providerModels),
             styleWithID: { await styleRegistry.style(withID: $0) },
             currentStyle: { styleResolution.currentStyle }
         )
 
         let textProcessor = TextProcessor(
-            aiPort: AIProcessingAdapter(),
+            aiPort: AIProcessingAdapter(models: providerModels),
             history: history,
             settings: settings,
             overrides: overrides,

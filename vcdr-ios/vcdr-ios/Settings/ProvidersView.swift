@@ -18,7 +18,7 @@ struct ProvidersView: View {
     private func providerRow(_ backend: CloudAIBackend) -> some View {
         let provider = AIProvider.cloud(backend)
         return NavigationLink {
-            ProviderDetailView(provider: provider, apiKey: key(for: backend))
+            ProviderDetailView(backend: backend, apiKey: key(for: backend))
         } label: {
             HStack {
                 Text(provider.displayName)
@@ -63,10 +63,21 @@ struct ProvidersView: View {
 }
 
 private struct ProviderDetailView: View {
-    let provider: AIProvider
+    let backend: CloudAIBackend
     @Binding var apiKey: String
+    @State private var modelPicker: ModelPicker
     @State private var isEditing = false
     @FocusState private var isFocused: Bool
+
+    init(backend: CloudAIBackend, apiKey: Binding<String>) {
+        self.backend = backend
+        self._apiKey = apiKey
+        self._modelPicker = State(initialValue: ModelPicker(
+            backend: backend,
+            choice: ProviderModelChoice(),
+            lister: CloudModelLister(backend: backend)
+        ))
+    }
 
     var body: some View {
         Form {
@@ -91,10 +102,12 @@ private struct ProviderDetailView: View {
             } header: {
                 Text("API Key")
             } footer: {
-                Text("Enter your \(provider.displayName) API key to enable this provider.")
+                Text("Enter your \(backend.displayName) API key to enable this provider.")
             }
 
             if !apiKey.isEmpty {
+                ProviderModelSection(picker: modelPicker, apiKey: apiKey)
+
                 Section {
                     Button("Remove Key", role: .destructive) {
                         apiKey = ""
@@ -103,7 +116,7 @@ private struct ProviderDetailView: View {
                 }
             }
         }
-        .navigationTitle(provider.displayName)
+        .navigationTitle(backend.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if apiKey.isEmpty {
