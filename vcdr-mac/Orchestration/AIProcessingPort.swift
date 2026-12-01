@@ -44,7 +44,8 @@ struct AIProcessingAdapter: AIProcessingPort {
         let provider = AIProviderFactory.make(
             for: mode,
             apiKey: apiKey,
-            model: models.model(for: mode.aiProvider)
+            model: models.model(for: mode.aiProvider),
+            reasoning: models.reasoningEnabled(for: mode.aiProvider)
         )
         return try await provider.process(
             text: structuredText,

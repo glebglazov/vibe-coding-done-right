@@ -20,10 +20,11 @@ enum AIProviderFactory {
     static func make(
         for mode: Mode,
         apiKey: String,
-        model: String
+        model: String,
+        reasoning: Bool
     ) -> ProviderCascade {
         let provider = mode.aiProvider
-        let primary = provider.makeAdapter(apiKey: apiKey, model: model)
+        let primary = provider.makeAdapter(apiKey: apiKey, model: model, reasoning: reasoning)
 
         return ProviderCascade(
             primary: primary,

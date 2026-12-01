@@ -157,6 +157,14 @@ enum AIProcessingSettings {
         }
     }
 
+    /// Whether the cloud provider's model may reason, as set on its screen.
+    static func reasoningEnabled(for provider: AIProvider) -> Bool {
+        switch provider {
+        case .cloud(let backend): ProviderModelChoice().reasoningEnabled(for: backend)
+        case .apple: false
+        }
+    }
+
     /// Stores a cloud backend's API key — the one write path for keys the app holds.
     @MainActor
     static func setAPIKey(_ key: String, for backend: CloudAIBackend) {
