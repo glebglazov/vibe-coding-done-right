@@ -17,6 +17,7 @@ enum AIProviderFactory {
             provider: provider,
             apiKey: AIProcessingSettings.apiKey(for: provider),
             model: AIProcessingSettings.model(for: provider),
+            reasoning: AIProcessingSettings.reasoningEnabled(for: provider),
             afmFallbackEnabled: AIProcessingSettings.appleFallbackEnabled,
             isAFMAvailable: AIProcessingSettings.isAFMAvailable
         )
@@ -26,10 +27,11 @@ enum AIProviderFactory {
         provider: AIProvider,
         apiKey: String,
         model: String,
+        reasoning: Bool,
         afmFallbackEnabled: Bool,
         isAFMAvailable: Bool
     ) -> ProviderCascade {
-        let primary = provider.makeAdapter(apiKey: apiKey, model: model)
+        let primary = provider.makeAdapter(apiKey: apiKey, model: model, reasoning: reasoning)
 
         // AFM fallback only when a cloud provider is primary, the fallback is
         // enabled for this mode, and AFM is actually available on-device —

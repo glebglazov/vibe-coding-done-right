@@ -49,12 +49,13 @@ enum CloudAIBackend: String, Codable, CaseIterable, Sendable {
     /// own request shape, response decode, and missing-key validation. This is
     /// the cloud adapter factory convenience the PRD places on Cloud AI Backend —
     /// platform AI Provider Selection calls it once it has resolved the key.
-    func makeAdapter(apiKey: String, model: String) -> any LLMAdapter {
+    /// `reasoning` reaches OpenRouter only; the other backends have no switch for it.
+    func makeAdapter(apiKey: String, model: String, reasoning: Bool) -> any LLMAdapter {
         switch self {
         case .anthropic: AnthropicAdapter(apiKey: apiKey, model: model)
         case .openai: OpenAIAdapter(apiKey: apiKey, model: model)
         case .gemini: GeminiAdapter(apiKey: apiKey, model: model)
-        case .openrouter: OpenRouterAdapter(apiKey: apiKey, model: model)
+        case .openrouter: OpenRouterAdapter(apiKey: apiKey, model: model, reasoning: reasoning)
         }
     }
 }

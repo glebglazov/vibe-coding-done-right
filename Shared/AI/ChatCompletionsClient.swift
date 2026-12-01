@@ -3,11 +3,15 @@ import Foundation
 /// One call in the OpenAI Chat Completions wire format, which OpenAI and
 /// OpenRouter both speak: the request shape, the success decode and the error
 /// decode. The adapters that use it say only where to send it, which model to
-/// name, and which backend a failure is reported under.
+/// name, which backend a failure is reported under, and whether to turn the
+/// model's reasoning off.
 struct ChatCompletionsClient: Sendable {
     let backend: CloudAIBackend
     let endpoint: URL
     let model: String
+    /// Sends OpenRouter's `"reasoning": {"enabled": false}`. A reasoning model left
+    /// to its default can think past the AI time budget before it writes a word.
+    var disablesReasoning = false
 
     // MARK: - Constants
 
@@ -23,7 +27,7 @@ struct ChatCompletionsClient: Sendable {
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.timeoutInterval = Self.requestTimeout
 
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "max_tokens": Self.defaultMaxTokens,
             "messages": [
@@ -31,6 +35,9 @@ struct ChatCompletionsClient: Sendable {
                 ["role": "user", "content": text]
             ]
         ]
+        if disablesReasoning {
+            body["reasoning"] = ["enabled": false]
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
