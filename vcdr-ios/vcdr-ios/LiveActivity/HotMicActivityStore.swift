@@ -22,6 +22,9 @@ protocol HotMicActivityStore {
     /// Re-stamps an on-screen card: which face it shows, and how far its claim
     /// now reaches.
     func update(id: String, state: MicPresenceCardState, staleDate: Date) async
+    /// Re-stamps a card like `update`, and asks iOS to present it as an alert:
+    /// the only update that shows a banner on a device with no Dynamic Island.
+    func announce(id: String, state: MicPresenceCardState, staleDate: Date) async
     func end(id: String) async
     /// Freezes a card on an outcome face and lets iOS dismiss it at
     /// `dismissAt`.
@@ -31,6 +34,9 @@ protocol HotMicActivityStore {
 /// Production adapter over ActivityKit.
 @MainActor
 struct ActivityKitPresenceStore: HotMicActivityStore {
+    private static let announcementTitle: LocalizedStringResource = "VCDR"
+    private static let announcementBody: LocalizedStringResource = "Recording"
+
     var areActivitiesEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
     var liveActivityIDs: [String] { Activity<HotMicActivityAttributes>.activities.map(\.id) }
@@ -63,6 +69,17 @@ struct ActivityKitPresenceStore: HotMicActivityStore {
     /// correction that still happens once this process is gone.
     func update(id: String, state: MicPresenceCardState, staleDate: Date) async {
         await activity(id)?.update(ActivityContent(state: state, staleDate: staleDate))
+    }
+
+    func announce(id: String, state: MicPresenceCardState, staleDate: Date) async {
+        await activity(id)?.update(
+            ActivityContent(state: state, staleDate: staleDate),
+            alertConfiguration: AlertConfiguration(
+                title: Self.announcementTitle,
+                body: Self.announcementBody,
+                sound: .default
+            )
+        )
     }
 
     func end(id: String) async {

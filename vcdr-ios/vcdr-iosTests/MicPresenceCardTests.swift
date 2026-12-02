@@ -109,4 +109,44 @@ struct MicPresenceCardTests {
         await env.settle()
         #expect(env.store.requestedFaces == [.arming(cardStops: false)])
     }
+
+    @Test("a Shortcut run announces Capturing once, and renewals and Finalizing add none")
+    func shortcutAnnouncesCapturingOnce() async {
+        let env = Env()
+        env.card.runChanged(.active(origin: .shortcut, phase: .arming))
+        await env.settle()
+        #expect(env.store.announcedFaces.isEmpty)
+
+        env.card.runChanged(.active(origin: .shortcut, phase: .capturing(since: since)))
+        await env.settle()
+        #expect(env.store.announcedFaces == [.capturing(since: since, cardStops: false)])
+
+        env.now = env.now.addingTimeInterval(5)
+        env.clock.advance()
+        await env.settle()
+        env.card.runChanged(.active(origin: .shortcut, phase: .finalizing))
+        await env.settle()
+
+        #expect(env.store.announcedFaces == [.capturing(since: since, cardStops: false)])
+    }
+
+    @Test("a keyboard run entering Capturing announces nothing")
+    func keyboardRunDoesNotAnnounce() async {
+        let env = Env()
+        env.card.runChanged(.active(origin: .keyboard, phase: .arming))
+        env.card.runChanged(.active(origin: .keyboard, phase: .capturing(since: since)))
+        await env.settle()
+
+        #expect(env.store.announcedFaces.isEmpty)
+    }
+
+    @Test("an app run entering Capturing announces nothing")
+    func appRunDoesNotAnnounce() async {
+        let env = Env()
+        env.card.runChanged(.active(origin: .app, phase: .arming))
+        env.card.runChanged(.active(origin: .app, phase: .capturing(since: since)))
+        await env.settle()
+
+        #expect(env.store.announcedFaces.isEmpty)
+    }
 }

@@ -41,6 +41,13 @@ final class HotMicActivityController {
         enqueue(.render(decision))
     }
 
+    /// Asks iOS to present the card as an alert. It queues behind the render
+    /// that requested or updated the card, and does nothing when none is held.
+    @discardableResult
+    func announce(_ state: MicPresenceCardState) -> Task<Void, Never> {
+        enqueue(.announce(state))
+    }
+
     func settled() async {
         await lastOperation?.value
     }
@@ -49,6 +56,7 @@ final class HotMicActivityController {
 
     private enum PresenceOperation {
         case render(MicPresenceCardDecision)
+        case announce(MicPresenceCardState)
         case sweepStrays
     }
 
@@ -74,6 +82,8 @@ final class HotMicActivityController {
             await show(state)
         case .render(.concluding(let state, let dismissAt)):
             await conclude(state, dismissAt: dismissAt)
+        case .announce(let state):
+            await announce(state)
         case .sweepStrays:
             await endEveryActivity()
         }
@@ -94,6 +104,14 @@ final class HotMicActivityController {
         activityID = await store.request(state: state, staleDate: staleDate())
         guard activityID != nil else { return }
         Logger.app.info("Mic Presence Live Activity started")
+    }
+
+    private func announce(_ state: MicPresenceCardState) async {
+        guard let activityID else {
+            Logger.app.info("Announcement skipped: no Live Activity held")
+            return
+        }
+        await store.announce(id: activityID, state: state, staleDate: staleDate())
     }
 
     private func conclude(_ state: MicPresenceCardState, dismissAt: Date) async {

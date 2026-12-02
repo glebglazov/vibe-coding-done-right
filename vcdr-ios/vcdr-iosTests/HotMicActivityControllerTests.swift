@@ -12,6 +12,17 @@ struct HotMicActivityControllerTests {
 
     // MARK: - Tests
 
+    @Test("announcing with no card held sends nothing to the store")
+    func announceWithoutCardSendsNothing() async {
+        let store = FakeActivityStore()
+        let controller = HotMicActivityController(store: store)
+        await settle()
+
+        await controller.announce(.capturing(since: since, cardStops: false)).value
+
+        #expect(store.announcedFaces.isEmpty)
+    }
+
     @Test("two overlapping live renders produce exactly one Live Activity")
     func overlappingRendersRequestOneActivity() async {
         let store = FakeActivityStore()
@@ -227,6 +238,7 @@ final class FakeActivityStore: HotMicActivityStore {
     /// The face each request and update carried, in order.
     private(set) var requestedFaces: [MicPresenceCardState] = []
     private(set) var updatedFaces: [MicPresenceCardState] = []
+    private(set) var announcedFaces: [MicPresenceCardState] = []
     private(set) var concluded: [Conclusion] = []
 
     private var live: [String] = []
@@ -262,6 +274,10 @@ final class FakeActivityStore: HotMicActivityStore {
     func update(id: String, state: MicPresenceCardState, staleDate: Date) async {
         updatedStaleDates.append(staleDate)
         updatedFaces.append(state)
+    }
+
+    func announce(id: String, state: MicPresenceCardState, staleDate: Date) async {
+        announcedFaces.append(state)
     }
 
     func end(id: String) async {

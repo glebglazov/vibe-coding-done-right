@@ -29,6 +29,14 @@ nonisolated enum RecordingRunOrigin: Equatable, Sendable {
         }
     }
 
+    /// A Shortcut run has no VCDR surface, so the card announces that audio flows.
+    var announcesCapturing: Bool {
+        switch self {
+        case .shortcut: true
+        case .app, .keyboard: false
+        }
+    }
+
     /// The system stops an `AudioRecordingIntent` recording that has no Live
     /// Activity, so a Shortcut run keeps its card while VCDR is on screen.
     var keepsCardInForeground: Bool {

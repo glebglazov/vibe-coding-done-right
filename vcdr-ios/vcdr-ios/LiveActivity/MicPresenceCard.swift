@@ -54,9 +54,14 @@ final class MicPresenceCard: MicPresence, RecordingRunPresence {
     }
 
     func runChanged(_ run: MicPresenceRun?) {
+        let previous = self.run
         self.run = run
         scheduleOutcomeLapse()
         reconcile()
+        if case .active(let origin, .capturing(let since)) = run,
+           origin.announcesCapturing, run != previous {
+            controller.announce(.capturing(since: since, cardStops: origin.stopsFromCard))
+        }
     }
 
     func settled() async {
