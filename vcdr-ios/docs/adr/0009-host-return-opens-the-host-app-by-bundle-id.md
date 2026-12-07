@@ -1,6 +1,6 @@
 # Host Return opens the Host App by its bundle ID
 
-After a Deep-Link Fallback start, VCDR does a Host Return: when the Recording Run is Capturing, VCDR brings the Host App to the front by its bundle ID. iOS then resumes the Host App on the screen the user left, because an open by bundle ID is not a navigation. VCDR learns the bundle ID from the private `_UIRemoteKeyboards.currentState.sourceBundleIdentifier` and opens the app with the private `LSApplicationWorkspace openApplicationWithBundleID:`. VCDR is a personal app that is not on the App Store, so private API is acceptable here.
+After a Deep-Link Fallback start, VCDR does a Host Return: when the Recording Run is Capturing, VCDR brings the Host App to the front by its bundle ID. iOS then resumes the Host App on the screen the user left, because an open by bundle ID is not a navigation. VCDR learns the bundle ID from the private `_UIRemoteKeyboards.currentState.sourceBundleIdentifier` and opens the app with the private `LSApplicationWorkspace openApplicationWithBundleID:`. These are private APIs. VCDR Mobile goes to the App Store with them, as an accepted review risk (see [App Store release](#app-store-release)).
 
 ## Context
 
@@ -13,6 +13,14 @@ Wispr Flow does a Host Return. On iPadOS 27.2 its keyboard puts the Host App's b
 - VCDR checks each private step with `responds(to:)` before it calls it. If a step is missing, there is no Host Return.
 - The keyboard and the record URL do not change.
 - A Diagnostics switch turns Host Return off, so the recording page can be seen.
+
+## App Store release
+
+Added on 2026-12-07, when VCDR Mobile became an App Store app. Host Return stays in the Release build.
+
+- App Store Review Guideline 2.5.1 allows public APIs only, so App Review can reject the build for Host Return. We accept this risk. Other dictation keyboards on the App Store return to the Host App, so a return is not a cause for rejection by itself.
+- The `responds(to:)` checks also protect the App Store build: if a later iOS removes a private step, VCDR does not crash, and the user swipes back as before.
+- If App Review rejects the build for this reason, Host Return goes out of the App Store build only. The Diagnostics switch and the swipe-back hint already give the behavior without it.
 
 ## Considered Options
 
