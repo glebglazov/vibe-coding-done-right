@@ -8,13 +8,27 @@ set -euo pipefail
 
 NOTARY_PROFILE="${NOTARY_PROFILE:-vcdr-notary}"
 NOTARIZE=1
+VERSION=""
+USAGE="Usage: $0 --version <x.y.z> [--skip-notarization]"
 
-for arg in "$@"; do
-    case "$arg" in
+while [ $# -gt 0 ]; do
+    case "$1" in
         --skip-notarization) NOTARIZE=0 ;;
-        *) echo "Unknown option: $arg"; echo "Usage: $0 [--skip-notarization]"; exit 1 ;;
+        --version) VERSION="${2:-}"; shift ;;
+        *) echo "Unknown option: $1"; echo "$USAGE"; exit 1 ;;
     esac
+    shift
 done
+[ -n "$VERSION" ] || { echo "❌ --version is required."; echo "$USAGE"; exit 1; }
+
+# Sparkle offers an update only when CFBundleVersion grows, so the build number is
+# the commit count: it grows with every commit on the release branch. A release must
+# be exactly a commit, or two different builds could carry one number.
+if [ "$NOTARIZE" = 1 ] && [ -n "$(git status --porcelain)" ]; then
+    echo "❌ The working tree has changes. Commit them, or pass --skip-notarization for a local build."
+    exit 1
+fi
+BUILD_NUMBER=$(git rev-list --count HEAD)
 BUILD_DIR="$(mktemp -d)"
 ARCHIVE="$BUILD_DIR/VCDR.xcarchive"
 EXPORT_DIR="$BUILD_DIR/export"
@@ -44,9 +58,10 @@ trap 'rm -rf "$BUILD_DIR"' EXIT
 # Archiving clears ONLY_ACTIVE_ARCH, so it would also build x86_64 — which FluidAudio
 # does not compile for. The transcription path is ANE-optimized CoreML anyway, so an
 # Intel slice would be dead weight even if it built.
-echo "🔨 Archiving VCDR (arm64)..."
+echo "🔨 Archiving VCDR $VERSION ($BUILD_NUMBER, arm64)..."
 xcodebuild -scheme vcdr-mac -configuration Release -destination 'platform=macOS' \
     ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+    MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
     -archivePath "$ARCHIVE" archive
 
 echo ""
