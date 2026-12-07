@@ -89,19 +89,26 @@ struct FullKeyboardToolbar: View {
 
     var body: some View {
         HStack {
-            KeyboardStripLeading(model: model, controller: controller)
-                .padding(.leading, 10)
+            if model.hasFullAccess {
+                KeyboardStripLeading(model: model, controller: controller)
+                    .padding(.leading, 10)
 
-            Spacer()
+                Spacer()
 
-            DictateActionButton(
-                dictationState: model.dictationState,
-                recordsInPlace: reachability.recordsInPlace,
-                onStart: { controller?.startRecordingFromKeyboard() },
-                onStop: { controller?.stopAndWaitForResult() },
-                onInsert: { controller?.insertPendingText() },
-                onShowFailure: { controller?.showFailureReason() }
-            )
+                DictateActionButton(
+                    dictationState: model.dictationState,
+                    recordsInPlace: reachability.recordsInPlace,
+                    onStart: { controller?.startRecordingFromKeyboard() },
+                    onStop: { controller?.stopAndWaitForResult() },
+                    onInsert: { controller?.insertPendingText() },
+                    onShowFailure: { controller?.showFailureReason() }
+                )
+            } else {
+                FullAccessRequest()
+                    .padding(.leading, 10)
+
+                Spacer()
+            }
 
             KeyboardModeToggleButton(direction: .collapse) {
                 controller?.collapseKeyboard()

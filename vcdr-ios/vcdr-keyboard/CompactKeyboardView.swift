@@ -37,16 +37,21 @@ struct CompactKeyboardView: View {
 
     var body: some View {
         HStack {
-            KeyboardStripLeading(model: model, controller: controller)
-            Spacer()
-            DictateActionButton(
-                dictationState: model.dictationState,
-                recordsInPlace: reachability.recordsInPlace,
-                onStart: { controller?.startRecordingFromKeyboard() },
-                onStop: { controller?.stopAndWaitForResult() },
-                onInsert: { controller?.insertPendingText() },
-                onShowFailure: { controller?.showFailureReason() }
-            )
+            if model.hasFullAccess {
+                KeyboardStripLeading(model: model, controller: controller)
+                Spacer()
+                DictateActionButton(
+                    dictationState: model.dictationState,
+                    recordsInPlace: reachability.recordsInPlace,
+                    onStart: { controller?.startRecordingFromKeyboard() },
+                    onStop: { controller?.stopAndWaitForResult() },
+                    onInsert: { controller?.insertPendingText() },
+                    onShowFailure: { controller?.showFailureReason() }
+                )
+            } else {
+                FullAccessRequest()
+                Spacer()
+            }
             KeyboardModeToggleButton(direction: .expand) {
                 controller?.expandKeyboard()
             }
