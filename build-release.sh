@@ -82,6 +82,26 @@ fi
 codesign --verify --strict --deep "$APP"
 echo "✅ Developer ID signature verified"
 
+# Notarization needs every Mach-O file in the bundle signed with Developer ID, with the
+# hardened runtime and a secure timestamp. A binary Xcode's export did not re-sign
+# (the MediaRemote dylib sits in Resources, where Xcode does not treat it as code)
+# would fail notarization with an error far from its cause, so name it here.
+echo ""
+echo "🔍 Verifying every binary in the bundle..."
+UNSIGNED=0
+while IFS= read -r -d '' FILE; do
+    file -b "$FILE" | grep -q "Mach-O" || continue
+    INFO=$(codesign -dvvv "$FILE" 2>&1 || true)
+    if ! printf '%s' "$INFO" | grep -q "Authority=Developer ID Application" \
+        || ! printf '%s' "$INFO" | grep -q "flags=.*runtime" \
+        || ! printf '%s' "$INFO" | grep -q "^Timestamp="; then
+        echo "❌ ${FILE#$EXPORT_DIR/}: not Developer ID with hardened runtime and a timestamp"
+        UNSIGNED=1
+    fi
+done < <(find "$APP" -type f -print0)
+[ "$UNSIGNED" = 0 ] || exit 1
+echo "✅ Every binary is Developer ID signed"
+
 # Notarize the app itself so the ticket travels with it once the user drags it out
 # of the DMG. Stapling only the DMG would leave the installed copy needing an
 # online Gatekeeper check on first launch.

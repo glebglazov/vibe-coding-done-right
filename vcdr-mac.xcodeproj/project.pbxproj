@@ -232,7 +232,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DEST=\"${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/MediaRemote\"\nmkdir -p \"$DEST\"\ncp \"${PROJECT_DIR}/vendor/MediaRemote/mediaremote-adapter.pl\" \"$DEST/\"\ncp \"${PROJECT_DIR}/vendor/MediaRemote/MediaRemoteAdapter.dylib\" \"$DEST/\"\n";
+			shellScript = "DEST=\"${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/MediaRemote\"\nmkdir -p \"$DEST\"\ncp \"${PROJECT_DIR}/vendor/MediaRemote/mediaremote-adapter.pl\" \"$DEST/\"\ncp \"${PROJECT_DIR}/vendor/MediaRemote/MediaRemoteAdapter.dylib\" \"$DEST/\"\n# The vendored dylib is ad-hoc signed. Sign it with the identity of this build, so the\n# app holds no ad-hoc code; build-release.sh then requires Developer ID on every binary.\nif [ \"${CODE_SIGNING_ALLOWED:-NO}\" = YES ] && [ -n \"${EXPANDED_CODE_SIGN_IDENTITY:-}\" ]; then\n  codesign --force --sign \"$EXPANDED_CODE_SIGN_IDENTITY\" --options runtime --timestamp=none \"$DEST/MediaRemoteAdapter.dylib\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
