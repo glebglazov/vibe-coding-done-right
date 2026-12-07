@@ -86,6 +86,7 @@ class KeyboardViewController: KeyboardInputViewController {
         // Force cross-process defaults sync to avoid stale state flash
         // (e.g. reading "recording" from a previous session before sync completes)
         SharedConstants.sharedDefaults.synchronize()
+        model.hasFullAccess = hasFullAccess
         refreshState()
         refreshSettings()
 
