@@ -24,6 +24,16 @@ struct AIProviderTests {
         #expect(AIProvider(rawValue: "unknown") == nil)
     }
 
+    @Test("a cloud provider with a key is not configured until the user allows sharing")
+    @MainActor
+    func keyWithoutConsentIsNotConfigured() {
+        withAPIKeys(anthropic: "a", openAI: "o", gemini: "g", allowSharing: false) {
+            #expect(AIProvider.configuredProviders(isAFMAvailable: false).isEmpty)
+            AISharingConsent.current.setAllowed(true, for: .openai)
+            #expect(AIProvider.configuredProviders(isAFMAvailable: false) == [.openai])
+        }
+    }
+
     @Test("platform registration appends Apple only when AFM is available")
     @MainActor
     func appleRegistrationTracksAvailability() {
@@ -103,10 +113,21 @@ private func withAPIKeys(
     anthropic: String,
     openAI: String,
     gemini: String,
+    allowSharing: Bool = true,
     operation: () -> Void
 ) {
     let original = ProviderKeyStore.current
-    defer { ProviderKeyStore.current = original }
+    let originalConsent = AISharingConsent.current
+    defer {
+        ProviderKeyStore.current = original
+        AISharingConsent.current = originalConsent
+    }
+    AISharingConsent.current = AISharingConsent(
+        userDefaults: UserDefaults(suiteName: "vcdr.test.\(UUID().uuidString)")!
+    )
+    for backend in CloudAIBackend.allCases where allowSharing {
+        AISharingConsent.current.setAllowed(true, for: backend)
+    }
     ProviderKeyStore.current = ProviderKeyStore(
         secretStore: InMemorySecretStore(secrets: [
             "ai_processing_anthropic_api_key": anthropic,
