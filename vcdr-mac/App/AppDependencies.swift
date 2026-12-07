@@ -26,6 +26,7 @@ final class AppDependencies {
     let copyLatestCaptureHandler: CopyLatestCaptureHandler
     let conversationReprocessor: PipelineConversationReprocessor
     let hotkeyRegistry = SuspendableHotkeyRegistry(wrapping: CarbonHotkeyRegistry())
+    let updater: any AppUpdating = SparkleUpdater()
 
     #if DEBUG
     let audioRecorder: AudioRecorder
