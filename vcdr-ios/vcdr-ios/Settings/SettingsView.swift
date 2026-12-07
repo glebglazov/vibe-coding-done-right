@@ -287,6 +287,8 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
             .contentShape(Rectangle())
+
+            Link("Privacy Policy", destination: ReleaseSite.privacyPolicy)
         }
     }
 
