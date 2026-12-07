@@ -66,11 +66,14 @@ enum AIProvider: RawRepresentable, Codable, Hashable, Sendable {
         }
     }
 
-    /// Whether this provider is ready to use (has API key or AFM available).
+    /// Whether this provider is ready to use: a cloud provider needs an API key and
+    /// the user's permission to send it text; Apple needs AFM on this device.
     @MainActor
     var isConfigured: Bool {
         switch self {
-        case .cloud: !AIProcessingSettings.apiKey(for: self).isEmpty
+        case .cloud(let backend):
+            !AIProcessingSettings.apiKey(for: self).isEmpty
+                && AISharingConsent.current.isAllowed(for: backend)
         case .apple: AIProcessingSettings.isAFMAvailable
         }
     }
@@ -163,24 +166,25 @@ enum AIProcessingSettings {
         ProviderKeyStore.current.setKey(key, for: backend)
     }
 
+    /// Records the user's answer to sending text to a cloud backend, and tells the
+    /// keyboard whether AI on is still available.
+    @MainActor
+    static func setSharingAllowed(_ isAllowed: Bool, for backend: CloudAIBackend) {
+        AISharingConsent.current.setAllowed(isAllowed, for: backend)
+        DefaultSettings.setAIConfigured(hasAICapability)
+    }
+
     /// Whether AI processing is fully configured: enabled + provider ready.
     @MainActor
     static var isConfigured: Bool {
-        guard enabled else { return false }
-        if provider.requiresAPIKey {
-            return !activeApiKey.isEmpty
-        }
-        return isAFMAvailable
+        enabled && provider.isConfigured
     }
 
-    /// Whether AI can be used if toggled on — API key exists or AFM available.
+    /// Whether AI can be used if toggled on: the provider is ready.
     /// Unlike `isConfigured`, does not require the global `enabled` flag.
     /// Used to show/hide the AI Prompt Mode toggle in recording and keyboard.
     @MainActor
     static var hasAICapability: Bool {
-        if provider.requiresAPIKey {
-            return !activeApiKey.isEmpty
-        }
-        return isAFMAvailable
+        provider.isConfigured
     }
 }

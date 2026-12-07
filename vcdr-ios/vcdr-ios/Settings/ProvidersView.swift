@@ -68,6 +68,7 @@ private struct ProviderDetailView: View {
     @State private var modelPicker: ModelPicker
     @State private var isEditing = false
     @FocusState private var isFocused: Bool
+    @State private var consent = AISharingConsent.current
 
     init(backend: CloudAIBackend, apiKey: Binding<String>) {
         self.backend = backend
@@ -81,47 +82,83 @@ private struct ProviderDetailView: View {
 
     var body: some View {
         Form {
-            Section {
-                if isEditing {
-                    TextField("API Key", text: $apiKey)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.password)
-                        .focused($isFocused)
-                        .onSubmit { isEditing = false }
-                } else {
-                    Text(apiKey.maskedAsSecret)
-                        .foregroundStyle(apiKey.isEmpty ? .secondary : .primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            isEditing = true
-                            isFocused = true
-                        }
-                }
-            } header: {
-                Text("API Key")
-            } footer: {
-                Text("Enter your \(backend.displayName) API key to enable this provider.")
-            }
+            sharingSection
 
-            if !apiKey.isEmpty {
-                ProviderModelSection(picker: modelPicker, apiKey: apiKey)
-
-                Section {
-                    Button("Remove Key", role: .destructive) {
-                        apiKey = ""
-                        isEditing = false
-                    }
-                }
+            if consent.isAllowed(for: backend) {
+                keySections
             }
         }
         .navigationTitle(backend.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            if apiKey.isEmpty {
+            if consent.isAllowed(for: backend), apiKey.isEmpty {
                 isEditing = true
                 isFocused = true
+            }
+        }
+    }
+
+    /// The disclosure comes before the key field: no text goes to the provider
+    /// until the user has read what goes and allowed it.
+    private var sharingSection: some View {
+        Section {
+            Text("When AI is on, VCDR sends \(backend.displayName) the text of each dictation, the instructions of its Text Style and the words in your Dictionary, so that \(backend.displayName) can rewrite the text. VCDR sends no audio. The terms and privacy policy of \(backend.displayName) apply to this text.")
+                .font(.subheadline)
+            if consent.isAllowed(for: backend) {
+                Button("Stop Sending Text to \(backend.displayName)", role: .destructive) {
+                    AIProcessingSettings.setSharingAllowed(false, for: backend)
+                    isEditing = false
+                }
+            } else {
+                Button("Allow Sending Text to \(backend.displayName)") {
+                    AIProcessingSettings.setSharingAllowed(true, for: backend)
+                    if apiKey.isEmpty {
+                        isEditing = true
+                        isFocused = true
+                    }
+                }
+            }
+        } header: {
+            Text("Sharing with \(backend.displayName)")
+        } footer: {
+            Link("VCDR Privacy Policy", destination: ReleaseSite.privacyPolicy)
+        }
+    }
+
+    @ViewBuilder
+    private var keySections: some View {
+        Section {
+            if isEditing {
+                TextField("API Key", text: $apiKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textContentType(.password)
+                    .focused($isFocused)
+                    .onSubmit { isEditing = false }
+            } else {
+                Text(apiKey.maskedAsSecret)
+                    .foregroundStyle(apiKey.isEmpty ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        isEditing = true
+                        isFocused = true
+                    }
+            }
+        } header: {
+            Text("API Key")
+        } footer: {
+            Text("Enter your \(backend.displayName) API key to enable this provider.")
+        }
+
+        if !apiKey.isEmpty {
+            ProviderModelSection(picker: modelPicker, apiKey: apiKey)
+
+            Section {
+                Button("Remove Key", role: .destructive) {
+                    apiKey = ""
+                    isEditing = false
+                }
             }
         }
     }
