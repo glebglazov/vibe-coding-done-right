@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		E5C1B1422F4674F50029DBEB /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E5D6B8502F466D00002066AA /* FluidAudio */; };
+		E5F1A0032F50A00000AA0001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E5F1A0022F50A00000AA0001 /* Sparkle */; };
 		E5C1B1502F4674F50029DBEB /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = E5C1B1522F4674F50029DBEB /* WhisperKit */; };
 /* End PBXBuildFile section */
 
@@ -68,6 +69,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E5C1B1422F4674F50029DBEB /* FluidAudio in Frameworks */,
+				E5F1A0032F50A00000AA0001 /* Sparkle in Frameworks */,
 				E5C1B1502F4674F50029DBEB /* WhisperKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -126,6 +128,7 @@
 			packageProductDependencies = (
 				E5D6B8502F466D00002066AA /* FluidAudio */,
 				E5C1B1522F4674F50029DBEB /* WhisperKit */,
+				E5F1A0022F50A00000AA0001 /* Sparkle */,
 			);
 			productName = "vcdr-mac";
 			productReference = E5D6B81A2F466C82002066AA /* VCDR.app */;
@@ -185,6 +188,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				E5D6B84F2F466D00002066AA /* XCRemoteSwiftPackageReference "FluidAudio" */,
+				E5F1A0012F50A00000AA0001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				E5C1B1512F4674F50029DBEB /* XCRemoteSwiftPackageReference "WhisperKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -391,6 +395,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "vcdr-mac/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VCDR;
+				SPARKLE_PUBLIC_ED_KEY = "";
 				INFOPLIST_KEY_CFBundleName = VCDR;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
@@ -424,6 +429,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "vcdr-mac/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VCDR;
+				SPARKLE_PUBLIC_ED_KEY = "";
 				INFOPLIST_KEY_CFBundleName = VCDR;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
@@ -537,6 +543,14 @@
 				minimumVersion = 0.18.4;
 			};
 		};
+		E5F1A0012F50A00000AA0001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -549,6 +563,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E5D6B84F2F466D00002066AA /* XCRemoteSwiftPackageReference "FluidAudio" */;
 			productName = FluidAudio;
+		};
+		E5F1A0022F50A00000AA0001 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E5F1A0012F50A00000AA0001 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -76,6 +76,13 @@ struct MenuBarView: View {
                 NSApp.activate(ignoringOtherApps: true)
             }
 
+            if dependencies.updater.isAvailable {
+                Button("Check for Updates…") {
+                    dependencies.updater.checkForUpdates()
+                }
+                .disabled(!dependencies.updater.canCheckForUpdates)
+            }
+
             Button("Quit VCDR") {
                 NSApplication.shared.terminate(nil)
             }
