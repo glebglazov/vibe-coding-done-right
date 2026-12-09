@@ -104,6 +104,30 @@ struct RecordingFlowCoordinatorRunControlTests {
         #expect(bundled)
     }
 
+    @Test(
+        "a run stopped from the keyboard gives its text to the keyboard, whatever started it",
+        arguments: [RecordingRunOrigin.app, .shortcut]
+    )
+    func keyboardStopGetsBundledResult(origin: RecordingRunOrigin) async throws {
+        SettingOverrides.setAIMode(.verbatim)
+        defer { SettingOverrides.clearAll() }
+        let channel = FakeKeyboardChannel()
+        let coordinator = makeCoordinator(channel: channel) {
+            FakeRecordingStreamingSession(result: .success("hello world"))
+        }
+
+        await coordinator.startRecording(origin: origin)
+        await settleMainActor()
+        let run = try #require(coordinator.activeRun?.run.id)
+        await coordinator.stopKeyboardRun(run)
+
+        guard case .ended(.text(let text))? = channel.phases.last else {
+            Issue.record("Expected a Bundled Result, got \(String(describing: channel.phases.last))")
+            return
+        }
+        #expect(text.localizedCaseInsensitiveContains("hello world"))
+    }
+
     @Test("a stop during Finalizing is ignored and the run finalizes once")
     func stopDuringFinalizingIsIgnored() async {
         SettingOverrides.setAIMode(.verbatim)

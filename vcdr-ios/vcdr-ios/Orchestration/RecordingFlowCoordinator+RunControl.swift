@@ -6,6 +6,7 @@ import UIKit
 struct ActiveRecordingRun {
     let origin: RecordingRunOrigin
     let run: RecordingRun
+    let keyboardCompletion: KeyboardChannelRecordingRunCompletionAdapter
 }
 
 enum RecordingStartResult: Equatable {
@@ -59,8 +60,10 @@ extension RecordingFlowCoordinator {
 
         hotMicSession.recordIntentStarted()
 
-        let run = makeRecordingRun(origin: origin)
-        activeRun = ActiveRecordingRun(origin: origin, run: run)
+        let id = RunID()
+        let keyboardCompletion = KeyboardChannelRecordingRunCompletionAdapter(wire: keyboardWire, run: id, origin: origin)
+        let run = makeRecordingRun(id: id, completionAdapters: [keyboardCompletion, historyCompletionAdapter])
+        activeRun = ActiveRecordingRun(origin: origin, run: run, keyboardCompletion: keyboardCompletion)
         runPresence.runChanged(.active(origin: origin, phase: .arming))
         return run
     }
@@ -84,13 +87,15 @@ extension RecordingFlowCoordinator {
 
     /// A keyboard stop names the run the keyboard showed. A run that already
     /// ended, or any other run, is left alone: the wire already shows how
-    /// the named run ended.
+    /// the named run ended. The keyboard that stopped a run waits for its
+    /// text, so the run delivers there even when another surface started it.
     @discardableResult
     func stopKeyboardRun(_ target: RunID) async -> RecordingStopResult {
         guard let active = activeRun, active.run.id == target else {
             Logger.app.info("[RecordTiming] keyboard stop ignored — its run is not current")
             return .noRun
         }
+        active.keyboardCompletion.keyboardStopped()
         return await stop(active)
     }
 
@@ -103,10 +108,6 @@ extension RecordingFlowCoordinator {
               case .capturing = active.run.phase else { return }
         Logger.recording.warning("Capture lost (\(loss.reason)) — stopping the run")
         _ = await stop(active)
-    }
-
-    func completionAdapters(for origin: RecordingRunOrigin, run: RunID) -> [any RecordingRunCompletionAdapter] {
-        [KeyboardChannelRecordingRunCompletionAdapter(wire: keyboardWire, run: run, origin: origin), historyCompletionAdapter]
     }
 
     private func stop(_ active: ActiveRecordingRun) async -> RecordingStopResult {

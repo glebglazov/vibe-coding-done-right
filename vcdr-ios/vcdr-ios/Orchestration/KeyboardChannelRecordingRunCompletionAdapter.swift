@@ -8,11 +8,19 @@ final class KeyboardChannelRecordingRunCompletionAdapter: RecordingRunCompletion
     private let wire: KeyboardWirePublisher
     private let run: RunID
     private let origin: RecordingRunOrigin
+    /// Starts from the origin. A stop from the keyboard turns it on: the
+    /// keyboard then waits for the text, whatever surface started the run.
+    private var deliversToKeyboard: Bool
 
     init(wire: KeyboardWirePublisher, run: RunID, origin: RecordingRunOrigin) {
         self.wire = wire
         self.run = run
         self.origin = origin
+        self.deliversToKeyboard = origin.deliversToKeyboard
+    }
+
+    func keyboardStopped() {
+        deliversToKeyboard = true
     }
 
     /// Every origin publishes its progress: the keyboard shows any run that
@@ -26,12 +34,14 @@ final class KeyboardChannelRecordingRunCompletionAdapter: RecordingRunCompletion
     }
 
     /// Each terminal state gets its own wire value, so the keyboard renders what
-    /// the run decided instead of guessing (ADR-0004). A run from another
-    /// origin shows its outcome there, so the keyboard only goes back to idle.
+    /// the run decided instead of guessing (ADR-0004). A run that the keyboard
+    /// neither started nor stopped shows its outcome where it started, so the
+    /// keyboard only goes back to idle.
     func complete(_ terminalState: RecordingRunTerminalState) async {
-        let phase: KeyboardWirePhase = origin.deliversToKeyboard ? .ended(KeyboardWireOutcome(terminalState)) : .idle
+        let phase: KeyboardWirePhase = deliversToKeyboard ? .ended(KeyboardWireOutcome(terminalState)) : .idle
         Logger.recording.info(
-            "Keyboard completion: \(terminalState.logName) → \(phase.logName) (origin=\(String(describing: self.origin)))"
+            "Keyboard completion: \(terminalState.logName) → \(phase.logName) "
+                + "(origin=\(String(describing: self.origin)), deliversToKeyboard=\(self.deliversToKeyboard))"
         )
         wire.show(phase, of: run)
     }

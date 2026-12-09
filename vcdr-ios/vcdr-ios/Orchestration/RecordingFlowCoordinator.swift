@@ -567,13 +567,12 @@ final class RecordingFlowCoordinator {
 
     // MARK: - Recording State Machine
 
-    func makeRecordingRun(origin: RecordingRunOrigin) -> RecordingRun {
+    func makeRecordingRun(id: RunID, completionAdapters: [any RecordingRunCompletionAdapter]) -> RecordingRun {
         // The Prompt Mode as it stands now, because the model that transcribes
         // has to be chosen before a word is spoken — a mode flipped mid-recording
         // reaches the processing that follows, not the model already decoding.
         resyncSettingsFromSharedDefaults()
         let transcription = TranscriptionSettings.effectiveTranscription(for: selectedPromptMode)
-        let id = RunID()
         return RecordingRun(
             id: id,
             audioRecorder: recordingEngine,
@@ -582,7 +581,7 @@ final class RecordingFlowCoordinator {
                 spellingHints: SpellingHints(substitutionStore.substitutions)
             ),
             transcriptProcessor: makeTranscriptProcessor(),
-            completionAdapters: completionAdapters(for: origin, run: id),
+            completionAdapters: completionAdapters,
             decodeInFlight: discardedRunFinalizer.decodeInFlight,
             currentSettings: { [weak self] in
                 guard let self else {
