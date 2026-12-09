@@ -27,6 +27,10 @@ class KeyboardViewController: KeyboardInputViewController {
     /// collapse flag, and the Compact height constraint.
     private var displayModeManager: KeyboardDisplayModeManager?
 
+    /// Names this controller in the log. iOS can make a new controller when
+    /// the keyboard comes back, and an insert from an old one goes nowhere.
+    private let instance = String(UUID().uuidString.prefix(8))
+
     override func viewDidLoad() {
         super.viewDidLoad()
         setup(for: .vcdr)
@@ -70,6 +74,7 @@ class KeyboardViewController: KeyboardInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        Logger.keyboard.info("Keyboard appeared: \(insertTargetDescription())")
         // Mitigate the brownish background flash on keyboard load.
         // KeyboardKit only clears the child UIHostingController's view background,
         // not the parent view or inputView. This is a known iOS/KeyboardKit issue
@@ -107,6 +112,7 @@ class KeyboardViewController: KeyboardInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        Logger.keyboard.info("Keyboard disappeared: \(insertTargetDescription())")
         // Nothing on screen to keep honest; an extension that polls while
         // hidden is spending a memory-constrained process on nobody.
         reachability.stop()
@@ -150,14 +156,47 @@ class KeyboardViewController: KeyboardInputViewController {
     /// `textDocumentProxy.insertText()` to work — this is the WisprFlow pattern.
     func insertPendingText() {
         guard case .ready(let run, let text) = wire.shown else { return }
-        insert(text, of: run)
+        insert(text, of: run, stopTapDocument: nil)
     }
 
     /// Space is already added by TextPostProcessor.applyTerminator in the pipeline.
-    private func insert(_ text: String, of run: RunID) {
+    ///
+    /// `insertText` reports nothing, so the log records where the text went:
+    /// the text field at the Stop tap and at the insert, and whether the text
+    /// before the cursor changed. The host can update that text late, so it
+    /// is read once more after `insertSettleDelay`. A context length of -1
+    /// means the host gave no text.
+    private func insert(_ text: String, of run: RunID, stopTapDocument: UUID?) {
+        let before = textDocumentProxy.documentContextBeforeInput
+        let document = textDocumentProxy.documentIdentifier
         textDocumentProxy.insertText(text)
+        let after = textDocumentProxy.documentContextBeforeInput
+        let sameField = stopTapDocument.map { $0 == document ? "true" : "false" } ?? "n/a"
+        Logger.keyboard.info(
+            "Insert: \(insertTargetDescription()) sameFieldAsStopTap=\(sameField) "
+            + "contextBefore=\(before?.count ?? -1) contextAfter=\(after?.count ?? -1) "
+            + "changed=\(before != after)"
+        )
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.insertSettleDelay) { [weak self] in
+            guard let self else {
+                Logger.keyboard.warning("Insert settle: controller is gone")
+                return
+            }
+            let settled = self.textDocumentProxy.documentContextBeforeInput
+            Logger.keyboard.info(
+                "Insert settle: \(self.insertTargetDescription()) context=\(settled?.count ?? -1) "
+                + "changed=\(before != settled)"
+            )
+        }
         KeyboardHaptics.success()
         show(wire.didInsert(for: run))
+    }
+
+    /// The controller, the text field it is connected to, and whether its
+    /// view is on screen.
+    private func insertTargetDescription() -> String {
+        "instance=\(instance) document=\(textDocumentProxy.documentIdentifier.uuidString.prefix(8)) "
+            + "onWindow=\(view.window != nil) hasText=\(textDocumentProxy.hasText)"
     }
 
     // MARK: - Constants
@@ -166,6 +205,8 @@ class KeyboardViewController: KeyboardInputViewController {
     private static let insertionTimeout: TimeInterval = 15
     /// Polling interval while waiting for result
     private static let pollInterval: TimeInterval = 0.1
+    /// Time for the host app to report its text after an insert.
+    private static let insertSettleDelay: TimeInterval = 0.5
     /// Duration to show the yellow empty-result indicator before reverting to idle
     private static let emptyResultFlashDuration: TimeInterval = 2
     /// Duration to show the red FAILED pill before reverting to idle. Longer
@@ -207,6 +248,8 @@ class KeyboardViewController: KeyboardInputViewController {
     func stopAndWaitForResult() {
         guard case .recording(let run) = wire.shown else { return }
         model.dictationState = .transcribing
+        let stopTapDocument = textDocumentProxy.documentIdentifier
+        Logger.keyboard.info("Stop tap: \(insertTargetDescription())")
 
         let command: CommandID
         switch keyboardChannel.stopRecording(run) {
@@ -237,7 +280,7 @@ class KeyboardViewController: KeyboardInputViewController {
                 continue
             case .insert(let text):
                 // Result arrived — insert while the tap's event context is still active
-                insert(text, of: run)
+                insert(text, of: run, stopTapDocument: stopTapDocument)
                 return
             case .render:
                 refreshState()
