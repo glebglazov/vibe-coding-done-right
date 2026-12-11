@@ -32,6 +32,35 @@ nonisolated enum CoreAudioHelpers {
         return deviceID
     }
 
+    /// The Mac's default input device, nil when it has none.
+    static func defaultInputDevice() -> AudioDeviceID? {
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultInputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device)
+        guard status == noErr, device != kAudioObjectUnknown else { return nil }
+        return device
+    }
+
+    static let isAliveAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceIsAlive,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+
+    /// False once the device is unplugged or turned off.
+    static func isAlive(_ device: AudioDeviceID) -> Bool {
+        var alive: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var address = isAliveAddress
+        let status = AudioObjectGetPropertyData(device, &address, 0, nil, &size, &alive)
+        return status == noErr && alive != 0
+    }
+
     /// Binds an input unit to `device`, so its engine records from that
     /// device and the Mac's default input stays as it is.
     static func bind(_ inputUnit: AudioUnit, to device: AudioDeviceID) -> OSStatus {
@@ -44,21 +73,6 @@ nonisolated enum CoreAudioHelpers {
             &device,
             UInt32(MemoryLayout<AudioDeviceID>.size)
         )
-    }
-
-    /// The device an input unit records from.
-    static func boundDevice(of inputUnit: AudioUnit) -> AudioDeviceID? {
-        var device = AudioDeviceID(0)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        let status = AudioUnitGetProperty(
-            inputUnit,
-            kAudioOutputUnitProperty_CurrentDevice,
-            kAudioUnitScope_Global,
-            0,
-            &device,
-            &size
-        )
-        return status == noErr ? device : nil
     }
 
     /// The device's name as Sound settings shows it.
