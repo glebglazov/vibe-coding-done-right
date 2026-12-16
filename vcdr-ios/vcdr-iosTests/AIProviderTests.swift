@@ -58,7 +58,8 @@ struct AIProviderFactoryTests {
         #expect(String(describing: type(of: cascade.primary)) == expectedType)
         #expect(cascade.fallback == nil)
         #expect(cascade.maxAttempts == AIProviderFactory.cloudMaxAttempts)
-        #expect(cascade.timeout == AIProviderFactory.processingTimeout)
+        #expect(cascade.firstTextTimeout == AIProviderFactory.firstTextTimeout)
+        #expect(cascade.gapTimeout == AIProviderFactory.gapTimeout)
     }
 
     @Test("Apple primary uses the iOS adapter and one attempt")

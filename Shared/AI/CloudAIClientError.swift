@@ -17,6 +17,10 @@ enum CloudAIClientError: LocalizedError {
     case secretStoreUnreadable(provider: CloudAIBackend)
     case apiError(provider: CloudAIBackend, statusCode: Int, message: String)
     case invalidResponse(provider: CloudAIBackend)
+    /// The response reached the output-token limit, so its end is missing.
+    case outputLimitReached(provider: CloudAIBackend)
+    /// The backend stopped before the end for a reason it names.
+    case stoppedEarly(provider: CloudAIBackend, reason: String)
 
     /// The message a cloud backend put in an error body. Every backend here
     /// answers a failure with `{"error": {"message": …}}`.
@@ -39,6 +43,10 @@ enum CloudAIClientError: LocalizedError {
             "\(provider.displayName) API error (\(statusCode)): \(message)"
         case .invalidResponse(let provider):
             "Invalid response from \(provider.displayName) API"
+        case .outputLimitReached(let provider):
+            "\(provider.displayName) stopped at its output limit, so its response was cut."
+        case .stoppedEarly(let provider, let reason):
+            "\(provider.displayName) stopped before the end of its response (\(reason))."
         }
     }
 }

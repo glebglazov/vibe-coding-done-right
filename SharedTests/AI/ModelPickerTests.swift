@@ -221,7 +221,7 @@ final class PickedModelRequestTests {
     @Test("Chat Completions adapters put the picked model in the body")
     func chatCompletions() async throws {
         StubURLProtocol.reset()
-        StubURLProtocol.stub = .init(statusCode: 200, data: Data(#"{"choices":[{"message":{"content":"ok"}}]}"#.utf8))
+        StubURLProtocol.stub = .init(statusCode: 200, data: Data("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n".utf8))
 
         _ = try await CloudAIBackend.openrouter
             .makeAdapter(apiKey: "k", model: "anthropic/claude-sonnet-4.5")
@@ -236,7 +236,7 @@ final class PickedModelRequestTests {
         StubURLProtocol.reset()
         StubURLProtocol.stub = .init(
             statusCode: 200,
-            data: Data(#"{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"#.utf8)
+            data: Data("data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]},\"finishReason\":\"STOP\"}]}\n\n".utf8)
         )
 
         _ = try await CloudAIBackend.gemini
@@ -244,7 +244,7 @@ final class PickedModelRequestTests {
             .process(text: "x", systemPrompt: "y")
 
         let url = try #require(StubURLProtocol.lastRequest?.url)
-        #expect(url.path == "/v1beta/models/gemini-2.5-pro:generateContent")
-        #expect(url.absoluteString.hasPrefix("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?"))
+        #expect(url.path == "/v1beta/models/gemini-2.5-pro:streamGenerateContent")
+        #expect(url.absoluteString.hasPrefix("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?"))
     }
 }

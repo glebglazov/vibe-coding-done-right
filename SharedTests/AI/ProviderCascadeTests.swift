@@ -18,7 +18,7 @@ struct ProviderCascadeTests {
     func primaryFirstTry() async throws {
         let primary = FakeLLMAdapter(behavior: .alwaysSucceed(output: "primary"))
         let fallback = FakeLLMAdapter(behavior: .alwaysSucceed(output: "fallback"))
-        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         let result = try await sut.process(text: "x", systemPrompt: "y")
 
@@ -30,7 +30,7 @@ struct ProviderCascadeTests {
     @Test("primary fails twice then succeeds within the budget")
     func retryThenSucceed() async throws {
         let primary = FakeLLMAdapter(behavior: .succeedAfter(failures: 2, output: "primary"))
-        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         let result = try await sut.process(text: "x", systemPrompt: "y")
 
@@ -42,7 +42,7 @@ struct ProviderCascadeTests {
     func cloudExhaustedThenFallback() async throws {
         let primary = FakeLLMAdapter(behavior: .alwaysThrow)
         let fallback = FakeLLMAdapter(behavior: .alwaysSucceed(output: "fallback"))
-        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         let result = try await sut.process(text: "x", systemPrompt: "y")
 
@@ -55,7 +55,7 @@ struct ProviderCascadeTests {
     func totalFailureRethrows() async {
         let primary = FakeLLMAdapter(behavior: .alwaysThrow)
         let fallback = FakeLLMAdapter(behavior: .alwaysThrow)
-        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         await #expect(throws: FakeLLMAdapter.FakeError.self) {
             _ = try await sut.process(text: "x", systemPrompt: "y")
@@ -65,7 +65,7 @@ struct ProviderCascadeTests {
     @Test("nil fallback rethrows the primary's last error")
     func nilFallbackRethrows() async {
         let primary = FakeLLMAdapter(behavior: .alwaysThrow)
-        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         await #expect(throws: FakeLLMAdapter.FakeError.self) {
             _ = try await sut.process(text: "x", systemPrompt: "y")
@@ -76,7 +76,7 @@ struct ProviderCascadeTests {
     @Test("primary hangs past the budget — throws AITimedOut, no fallback")
     func primaryTimesOut() async {
         let primary = FakeLLMAdapter(behavior: .hang)
-        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, timeout: .milliseconds(200))
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, firstTextTimeout: .milliseconds(200), gapTimeout: .milliseconds(200))
 
         await #expect(throws: ProviderCascade.AITimedOut.self) {
             _ = try await sut.process(text: "x", systemPrompt: "y")
@@ -87,7 +87,7 @@ struct ProviderCascadeTests {
     func timeoutThenFallback() async throws {
         let primary = FakeLLMAdapter(behavior: .hang)
         let fallback = FakeLLMAdapter(behavior: .alwaysSucceed(output: "fallback"))
-        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, timeout: .milliseconds(200))
+        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, firstTextTimeout: .milliseconds(200), gapTimeout: .milliseconds(200))
 
         let result = try await sut.process(text: "x", systemPrompt: "y")
 
@@ -99,7 +99,7 @@ struct ProviderCascadeTests {
     func cancellationThenFallback() async throws {
         let primary = FakeLLMAdapter(behavior: .cancel)
         let fallback = FakeLLMAdapter(behavior: .alwaysSucceed(output: "fallback"))
-        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: fallback, maxAttempts: 3, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         let result = try await sut.process(text: "x", systemPrompt: "y")
 
@@ -111,7 +111,7 @@ struct ProviderCascadeTests {
     @Test("cancelled primary call without fallback throws AITimedOut")
     func cancellationWithoutFallback() async {
         let primary = FakeLLMAdapter(behavior: .cancel)
-        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         await #expect(throws: ProviderCascade.AITimedOut.self) {
             _ = try await sut.process(text: "x", systemPrompt: "y")
@@ -123,10 +123,50 @@ struct ProviderCascadeTests {
     func singleAttempt() async {
         let primary = FakeLLMAdapter(behavior: .alwaysThrow)
         // maxAttempts == 1 models the on-device primary.
-        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 1, timeout: shortTimeout)
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 1, firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
 
         await #expect(throws: FakeLLMAdapter.FakeError.self) {
             _ = try await sut.process(text: "x", systemPrompt: "y")
+        }
+        #expect(primary.attempts == 1)
+    }
+
+    @Test("a long response that keeps coming is not cut by the first-text limit")
+    func longStreamCompletes() async throws {
+        // Six parts take 480 ms, past the 200 ms first-text limit, with no gap
+        // over 150 ms.
+        let primary = FakeLLMAdapter(behavior: .streamParts(["a", "b", "c", "d", "e", "f"], interval: .milliseconds(80)))
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3,
+                                  firstTextTimeout: .milliseconds(200), gapTimeout: .milliseconds(150))
+
+        let result = try await sut.process(text: "x", systemPrompt: "y")
+
+        #expect(result == "abcdef")
+        #expect(primary.attempts == 1)
+    }
+
+    @Test("a stream that stops sending after its first part times out")
+    func stalledStreamTimesOut() async {
+        let primary = FakeLLMAdapter(behavior: .stallAfter(parts: ["half"]))
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3,
+                                  firstTextTimeout: shortTimeout, gapTimeout: .milliseconds(150))
+
+        await #expect(throws: ProviderCascade.AITimedOut.self) {
+            _ = try await sut.process(text: "x", systemPrompt: "y")
+        }
+    }
+
+    @Test("a cut response is not retried and reaches the caller as an error")
+    func outputLimitNotRetried() async {
+        let primary = FakeLLMAdapter(behavior: .outputLimit)
+        let sut = ProviderCascade(primary: primary, fallback: nil, maxAttempts: 3,
+                                  firstTextTimeout: shortTimeout, gapTimeout: shortTimeout)
+
+        await #expect {
+            _ = try await sut.process(text: "x", systemPrompt: "y")
+        } throws: { error in
+            guard case .outputLimitReached = error as? CloudAIClientError else { return false }
+            return true
         }
         #expect(primary.attempts == 1)
     }
