@@ -107,7 +107,7 @@ private final class Env {
                     primary: FakeLLMProvider(behavior: ai),
                     fallback: nil,
                     maxAttempts: 1,
-                    timeout: .seconds(1)
+                    firstTextTimeout: .seconds(1), gapTimeout: .seconds(1)
                 )
             }
         )

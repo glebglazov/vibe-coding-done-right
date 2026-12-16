@@ -18,7 +18,7 @@ struct RecordingRunTests {
                         primary: FakeLLMProvider(behavior: .alwaysSucceed(output: "unused")),
                         fallback: nil,
                         maxAttempts: 1,
-                        timeout: .seconds(1)
+                        firstTextTimeout: .seconds(1), gapTimeout: .seconds(1)
                     )
                 },
                 onAIProcessingStatus: { _ in },
@@ -309,7 +309,7 @@ struct RecordingRunTests {
                         primary: FakeLLMProvider(behavior: .alwaysSucceed(output: "unused")),
                         fallback: nil,
                         maxAttempts: 1,
-                        timeout: .seconds(1)
+                        firstTextTimeout: .seconds(1), gapTimeout: .seconds(1)
                     )
                 },
                 onAIProcessingStatus: { _ in },

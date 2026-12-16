@@ -25,7 +25,8 @@ struct AIProviderFactoryTests {
         #expect((provider.primary as? AnthropicAdapter)?.model == "picked-model")
         #expect(provider.fallback == nil)
         #expect(provider.maxAttempts == AIProviderFactory.cloudMaxAttempts)
-        #expect(provider.timeout == AIProviderFactory.processingTimeout)
+        #expect(provider.firstTextTimeout == AIProviderFactory.firstTextTimeout)
+        #expect(provider.gapTimeout == AIProviderFactory.gapTimeout)
     }
 
     @Test("factory uses shared adapters for OpenAI, Gemini and OpenRouter")

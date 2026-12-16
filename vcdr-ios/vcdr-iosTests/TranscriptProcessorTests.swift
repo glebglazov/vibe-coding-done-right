@@ -23,7 +23,7 @@ struct TranscriptProcessorTests {
                     primary: FakeLLMProvider(behavior: .alwaysSucceed(output: "Hello world.")),
                     fallback: nil,
                     maxAttempts: 1,
-                    timeout: .seconds(1)
+                    firstTextTimeout: .seconds(1), gapTimeout: .seconds(1)
                 )
             },
             onAIProcessingStatus: { _ in },
@@ -87,7 +87,7 @@ struct TranscriptProcessorTests {
                     primary: FakeLLMProvider(behavior: .hang),
                     fallback: nil,
                     maxAttempts: 1,
-                    timeout: .milliseconds(1)
+                    firstTextTimeout: .milliseconds(1), gapTimeout: .milliseconds(1)
                 )
             },
             onAIProcessingStatus: { _ in },
@@ -110,7 +110,7 @@ struct TranscriptProcessorTests {
     private static func processor(calling llm: FakeLLMProvider) -> TranscriptProcessor {
         TranscriptProcessor(
             makeAIProvider: {
-                ProviderCascade(primary: llm, fallback: nil, maxAttempts: 1, timeout: .seconds(1))
+                ProviderCascade(primary: llm, fallback: nil, maxAttempts: 1, firstTextTimeout: .seconds(1), gapTimeout: .seconds(1))
             },
             onAIProcessingStatus: { _ in },
             onAIInputText: { _ in }

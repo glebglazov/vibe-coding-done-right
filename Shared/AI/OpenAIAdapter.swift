@@ -12,7 +12,11 @@ struct OpenAIAdapter: LLMAdapter {
     private static let endpoint = URL(string: "https://api.openai.com/v1/chat/completions")!
 
     func process(text: String, systemPrompt: String) async throws -> String {
-        try await ChatCompletionsClient(backend: .openai, endpoint: Self.endpoint, model: model)
-            .process(apiKey: apiKey, text: text, systemPrompt: systemPrompt)
+        try await stream(text: text, systemPrompt: systemPrompt).joined()
+    }
+
+    func stream(text: String, systemPrompt: String) -> AsyncThrowingStream<String, Error> {
+        ChatCompletionsClient(backend: .openai, endpoint: Self.endpoint, model: model)
+            .stream(apiKey: apiKey, text: text, systemPrompt: systemPrompt)
     }
 }

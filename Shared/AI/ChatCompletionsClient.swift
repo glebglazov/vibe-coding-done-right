@@ -1,9 +1,9 @@
 import Foundation
 
-/// One call in the OpenAI Chat Completions wire format, which OpenAI and
-/// OpenRouter both speak: the request shape, the success decode and the error
-/// decode. The adapters that use it say only where to send it, which model to
-/// name, and which backend a failure is reported under.
+/// One streamed call in the OpenAI Chat Completions wire format, which OpenAI
+/// and OpenRouter both speak: the request shape and the chunk decode. The
+/// adapters that use it say only where to send it, which model to name, and
+/// which backend a failure is reported under.
 struct ChatCompletionsClient: Sendable {
     let backend: CloudAIBackend
     let endpoint: URL
@@ -11,10 +11,21 @@ struct ChatCompletionsClient: Sendable {
 
     // MARK: - Constants
 
-    private static let defaultMaxTokens = 1024
     private static let requestTimeout: TimeInterval = 30
 
-    func process(apiKey: String, text: String, systemPrompt: String) async throws -> String {
+    func stream(apiKey: String, text: String, systemPrompt: String) -> AsyncThrowingStream<String, Error> {
+        do {
+            return CloudResponseStream.run(
+                try request(apiKey: apiKey, text: text, systemPrompt: systemPrompt),
+                backend: backend,
+                parse: Self.parse
+            )
+        } catch {
+            return AsyncThrowingStream { $0.finish(throwing: error) }
+        }
+    }
+
+    private func request(apiKey: String, text: String, systemPrompt: String) throws -> URLRequest {
         guard !apiKey.isEmpty else { throw CloudAIClientError.missingAPIKey(provider: backend) }
 
         var request = URLRequest(url: endpoint)
@@ -25,42 +36,38 @@ struct ChatCompletionsClient: Sendable {
 
         let body: [String: Any] = [
             "model": model,
-            "max_tokens": Self.defaultMaxTokens,
+            "max_tokens": CloudResponseStream.maxOutputTokens,
+            "stream": true,
             "messages": [
                 ["role": "system", "content": systemPrompt],
                 ["role": "user", "content": text]
             ]
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-
-        guard statusCode == 200 else {
-            let errorMessage = Self.parseError(data: data)
-            throw CloudAIClientError.apiError(provider: backend, statusCode: statusCode, message: errorMessage)
-        }
-
-        return try parseResponse(data: data)
+        return request
     }
 
-    private func parseResponse(data: Data) throws -> String {
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = json["choices"] as? [[String: Any]],
-              let firstChoice = choices.first,
-              let message = firstChoice["message"] as? [String: Any],
-              let content = message["content"] as? String else {
-            throw CloudAIClientError.invalidResponse(provider: backend)
+    /// One chunk: `choices[0].delta.content` is a text part, and the last
+    /// chunk has a `finish_reason`. The closing `[DONE]` marker carries neither.
+    private static func parse(_ payload: String) -> [CloudResponseStream.Event] {
+        guard let json = CloudResponseStream.jsonObject(payload),
+              let choice = (json["choices"] as? [[String: Any]])?.first else { return [] }
+
+        var events: [CloudResponseStream.Event] = []
+        if let text = (choice["delta"] as? [String: Any])?["content"] as? String {
+            events.append(.text(text))
         }
-        return content
+        if let reason = choice["finish_reason"] as? String {
+            events.append(.finished(stopReason(reason)))
+        }
+        return events
     }
 
-    private static func parseError(data: Data) -> String {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let error = json["error"] as? [String: Any],
-              let message = error["message"] as? String else {
-            return "Unknown error"
+    private static func stopReason(_ reason: String) -> CloudResponseStream.StopReason {
+        switch reason {
+        case "stop": .complete
+        case "length": .outputLimit
+        default: .other(reason)
         }
-        return message
     }
 }

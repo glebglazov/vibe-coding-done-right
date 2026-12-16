@@ -1,14 +1,17 @@
 import Foundation
 
 /// Assembles the provider cascade for a macOS AI mode: primary adapter,
-/// optional fallback, retry budget, and timeout.
+/// optional fallback, retry budget, and time limits.
 enum AIProviderFactory {
     // MARK: - Constants
 
-    /// Total primary-provider budget, including retries. A timed-out budget
-    /// lets the caller substitute the local transcript.
-    static let processingTimeout: Duration = .seconds(5)
-    /// Cloud providers get bounded retries within the timeout budget.
+    /// The longest wait for the first text of the AI response, over all
+    /// attempts. A spent limit lets the caller substitute the local transcript.
+    static let firstTextTimeout: Duration = .seconds(5)
+    /// The longest wait for the next part of a response that is coming in, so
+    /// a long dictation gets the time it needs while a stalled one fails fast.
+    static let gapTimeout: Duration = .seconds(3)
+    /// Cloud providers get bounded retries within the first-text limit.
     static let cloudMaxAttempts = 3
     /// On-device providers should not retry, if one is added later.
     static let onDeviceMaxAttempts = 1
@@ -29,7 +32,8 @@ enum AIProviderFactory {
             primary: primary,
             fallback: fallbackProvider(for: mode),
             maxAttempts: maxAttempts(for: provider),
-            timeout: processingTimeout
+            firstTextTimeout: firstTextTimeout,
+            gapTimeout: gapTimeout
         )
     }
 

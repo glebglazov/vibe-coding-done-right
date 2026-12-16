@@ -2,12 +2,16 @@ import Foundation
 
 /// Assembles the `ProviderCascade` that AI on calls from the persisted AI
 /// settings: the primary adapter, an optional on-device AFM fallback, and the
-/// retry/timeout budget. Owns the budget constants that used to sit on the
+/// retry and time limits. Owns the budget constants that used to sit on the
 /// coordinator.
 enum AIProviderFactory {
-    /// Time budget for the primary AI provider (including retries).
-    static let processingTimeout: Duration = .seconds(5)
-    /// Maximum retry attempts for cloud providers within the timeout budget.
+    /// The longest wait for the first text of the AI response, over all
+    /// attempts. A spent limit lets the caller substitute the local transcript.
+    static let firstTextTimeout: Duration = .seconds(5)
+    /// The longest wait for the next part of a response that is coming in, so
+    /// a long dictation gets the time it needs while a stalled one fails fast.
+    static let gapTimeout: Duration = .seconds(3)
+    /// Maximum retry attempts for cloud providers within the first-text limit.
     static let cloudMaxAttempts = 3
 
     @MainActor
@@ -43,14 +47,15 @@ enum AIProviderFactory {
             fallback = nil
         }
 
-        // Cloud providers retry within the budget; Apple gets a single attempt.
+        // Cloud providers retry within the first-text limit; Apple gets a single attempt.
         let maxAttempts = provider.requiresAPIKey ? cloudMaxAttempts : 1
 
         return ProviderCascade(
             primary: primary,
             fallback: fallback,
             maxAttempts: maxAttempts,
-            timeout: processingTimeout
+            firstTextTimeout: firstTextTimeout,
+            gapTimeout: gapTimeout
         )
     }
 }

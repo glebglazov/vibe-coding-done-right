@@ -23,6 +23,12 @@ final class FakeLLMAdapter: LLMAdapter {
         case cancel
         /// Sleep far past any realistic timeout (never returns within a budget).
         case hang
+        /// Stream `parts`, one each `interval`, then finish complete.
+        case streamParts([String], interval: Duration)
+        /// Stream `parts` at once, then send nothing more.
+        case stallAfter(parts: [String])
+        /// Throw a cut response on every call.
+        case outputLimit
     }
 
     struct FakeError: Error {}
@@ -42,10 +48,38 @@ final class FakeLLMAdapter: LLMAdapter {
     }
 
     func process(text: String, systemPrompt: String) async throws -> String {
+        try await stream(text: text, systemPrompt: systemPrompt).joined()
+    }
+
+    func stream(text: String, systemPrompt: String) -> AsyncThrowingStream<String, Error> {
         let attempt = attemptCount.withLock { count -> Int in
             count += 1
             return count
         }
+        switch behavior {
+        case .streamParts(let parts, let interval):
+            return AsyncThrowingStream { continuation in
+                let task = Task {
+                    for part in parts {
+                        try await Task.sleep(for: interval)
+                        continuation.yield(part)
+                    }
+                    continuation.finish()
+                }
+                continuation.onTermination = { _ in task.cancel() }
+            }
+        case .stallAfter(let parts):
+            return AsyncThrowingStream { continuation in
+                for part in parts { continuation.yield(part) }
+                let task = Task { try await Task.sleep(for: .seconds(3600)) }
+                continuation.onTermination = { _ in task.cancel() }
+            }
+        default:
+            return singlePartStream { [self] in try await whole(attempt: attempt) }
+        }
+    }
+
+    private func whole(attempt: Int) async throws -> String {
 
         switch behavior {
         case .alwaysSucceed(let output):
@@ -60,6 +94,10 @@ final class FakeLLMAdapter: LLMAdapter {
         case .hang:
             try await Task.sleep(for: .seconds(3600))
             return ""
+        case .outputLimit:
+            throw CloudAIClientError.outputLimitReached(provider: .gemini)
+        case .streamParts, .stallAfter:
+            preconditionFailure("streamed in stream(text:systemPrompt:)")
         }
     }
 }
