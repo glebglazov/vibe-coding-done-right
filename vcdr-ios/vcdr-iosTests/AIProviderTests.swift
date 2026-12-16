@@ -51,6 +51,7 @@ struct AIProviderFactoryTests {
             provider: provider,
             apiKey: "secret",
             model: "picked-model",
+            reasoning: false,
             afmFallbackEnabled: false,
             isAFMAvailable: false
         )
@@ -67,6 +68,7 @@ struct AIProviderFactoryTests {
             provider: .apple,
             apiKey: "",
             model: "picked-model",
+            reasoning: false,
             afmFallbackEnabled: true,
             isAFMAvailable: true
         )
@@ -87,6 +89,7 @@ struct AIProviderFactoryTests {
             provider: .anthropic,
             apiKey: "secret",
             model: "picked-model",
+            reasoning: false,
             afmFallbackEnabled: enabled,
             isAFMAvailable: available
         )

@@ -4,7 +4,7 @@ import SwiftUI
 /// searchable list. The provider's screen shows it only once a key is set, since
 /// the list comes from the backend and needs the key.
 struct ProviderModelSection: View {
-    let picker: ModelPicker
+    @Bindable var picker: ModelPicker
     let apiKey: String
 
     var body: some View {
@@ -17,10 +17,19 @@ struct ProviderModelSection: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            if picker.offersReasoningSwitch {
+                Toggle("Reasoning", isOn: $picker.reasoningEnabled)
+            }
         } header: {
             Text("Model")
         } footer: {
-            Text("The list comes live from the provider each time you open it.")
+            if picker.offersReasoningSwitch {
+                Text("The list comes live from the provider each time you open it. "
+                    + "Reasoning makes a model slower, often past the AI time limit; "
+                    + "turn it on only for a model that must reason.")
+            } else {
+                Text("The list comes live from the provider each time you open it.")
+            }
         }
     }
 }

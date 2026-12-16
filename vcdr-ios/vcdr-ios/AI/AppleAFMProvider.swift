@@ -12,9 +12,9 @@ struct AppleAFMProvider: LLMAdapter {
 }
 
 extension AIProvider {
-    func makeAdapter(apiKey: String, model: String) -> any LLMAdapter {
+    func makeAdapter(apiKey: String, model: String, reasoning: Bool) -> any LLMAdapter {
         switch self {
-        case .cloud(let backend): backend.makeAdapter(apiKey: apiKey, model: model)
+        case .cloud(let backend): backend.makeAdapter(apiKey: apiKey, model: model, reasoning: reasoning)
         case .apple: AppleAFMProvider()
         }
     }

@@ -17,6 +17,12 @@ final class ModelPicker {
     private(set) var phase: Phase = .loading
     var query = ""
     private(set) var selectedModel: String
+    /// Stored as soon as it changes, like a model pick.
+    var reasoningEnabled: Bool {
+        didSet { choice.setReasoningEnabled(reasoningEnabled, for: backend) }
+    }
+    /// Only OpenRouter takes a switch for reasoning.
+    var offersReasoningSwitch: Bool { backend == .openrouter }
 
     private let backend: CloudAIBackend
     private let choice: ProviderModelChoice
@@ -27,6 +33,7 @@ final class ModelPicker {
         self.choice = choice
         self.lister = lister
         self.selectedModel = choice.model(for: backend)
+        self.reasoningEnabled = choice.reasoningEnabled(for: backend)
     }
 
     /// Asks the backend for its models again. Runs every time the picker opens.

@@ -41,6 +41,18 @@ struct ProviderModelChoiceTests {
         #expect(reloaded.model(for: .openrouter) == "anthropic/claude-sonnet-4.5")
         #expect(reloaded.model(for: .openai) == CloudAIBackend.openai.defaultModel)
     }
+
+    @Test("reasoning is off until turned on, per backend")
+    func reasoningOffByDefault() {
+        let defaults = isolatedDefaults()
+        #expect(ProviderModelChoice(userDefaults: defaults).reasoningEnabled(for: .openrouter) == false)
+
+        ProviderModelChoice(userDefaults: defaults).setReasoningEnabled(true, for: .openrouter)
+
+        let reloaded = ProviderModelChoice(userDefaults: defaults)
+        #expect(reloaded.reasoningEnabled(for: .openrouter))
+        #expect(reloaded.reasoningEnabled(for: .openai) == false)
+    }
 }
 
 // MARK: - Model Picker
@@ -101,6 +113,23 @@ struct ModelPickerTests {
 
         #expect(picker.selectedModel == "google/gemini-2.5-flash")
         #expect(ProviderModelChoice(userDefaults: defaults).model(for: .openrouter) == "google/gemini-2.5-flash")
+    }
+
+    @Test("only OpenRouter offers the reasoning switch, and flipping it is stored")
+    func reasoningSwitch() {
+        let defaults = isolatedDefaults()
+        let openRouter = ModelPicker(
+            backend: .openrouter, choice: ProviderModelChoice(userDefaults: defaults), lister: FakeModelLister()
+        )
+        let openAI = ModelPicker(
+            backend: .openai, choice: ProviderModelChoice(userDefaults: defaults), lister: FakeModelLister()
+        )
+        #expect(openRouter.offersReasoningSwitch)
+        #expect(openAI.offersReasoningSwitch == false)
+
+        openRouter.reasoningEnabled = true
+
+        #expect(ProviderModelChoice(userDefaults: defaults).reasoningEnabled(for: .openrouter))
     }
 
     @Test("a failed load shows the backend's message and still takes a typed ID")
@@ -224,11 +253,31 @@ final class PickedModelRequestTests {
         StubURLProtocol.stub = .init(statusCode: 200, data: Data(#"{"choices":[{"message":{"content":"ok"}}]}"#.utf8))
 
         _ = try await CloudAIBackend.openrouter
-            .makeAdapter(apiKey: "k", model: "anthropic/claude-sonnet-4.5")
+            .makeAdapter(apiKey: "k", model: "anthropic/claude-sonnet-4.5", reasoning: false)
             .process(text: "x", systemPrompt: "y")
 
         let body = try #require(StubURLProtocol.lastBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
         #expect(body["model"] as? String == "anthropic/claude-sonnet-4.5")
+    }
+
+    @Test("OpenRouter turns reasoning off unless it is on, and OpenAI never names it")
+    func reasoningField() async throws {
+        func sentBody(_ backend: CloudAIBackend, reasoning: Bool) async throws -> [String: Any] {
+            StubURLProtocol.reset()
+            StubURLProtocol.stub = .init(statusCode: 200, data: Data(#"{"choices":[{"message":{"content":"ok"}}]}"#.utf8))
+            _ = try await backend.makeAdapter(apiKey: "k", model: "m", reasoning: reasoning)
+                .process(text: "x", systemPrompt: "y")
+            return try #require(StubURLProtocol.lastBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        }
+
+        let off = try await sentBody(.openrouter, reasoning: false)
+        #expect((off["reasoning"] as? [String: Any])?["enabled"] as? Bool == false)
+
+        let on = try await sentBody(.openrouter, reasoning: true)
+        #expect(on["reasoning"] == nil)
+
+        let openAI = try await sentBody(.openai, reasoning: false)
+        #expect(openAI["reasoning"] == nil)
     }
 
     @Test("Gemini puts the picked model in the path")
@@ -240,7 +289,7 @@ final class PickedModelRequestTests {
         )
 
         _ = try await CloudAIBackend.gemini
-            .makeAdapter(apiKey: "k", model: "gemini-2.5-pro")
+            .makeAdapter(apiKey: "k", model: "gemini-2.5-pro", reasoning: false)
             .process(text: "x", systemPrompt: "y")
 
         let url = try #require(StubURLProtocol.lastRequest?.url)
