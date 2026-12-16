@@ -39,6 +39,12 @@ struct Conversation: Identifiable, Equatable, Codable, Sendable {
         output ?? inputText
     }
 
+    /// What was said, for a copy action beside `copyableText`. Nil when there
+    /// is no AI output, because `copyableText` is then this text already.
+    var copyableRawText: String? {
+        hadExternalProcessing ? inputText : nil
+    }
+
     /// The same conversation carrying the capture time its record file's name
     /// spells out. A record written before `capturedAt` existed has that name
     /// as the only surviving trace of when it was dictated, and the name is
