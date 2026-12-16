@@ -41,6 +41,11 @@ struct HistoryRow: View {
             Button("Copy") {
                 UIPasteboard.general.string = conversation.copyableText
             }
+            if let rawText = conversation.copyableRawText {
+                Button("Copy raw text") {
+                    UIPasteboard.general.string = rawText
+                }
+            }
         }
     }
 
