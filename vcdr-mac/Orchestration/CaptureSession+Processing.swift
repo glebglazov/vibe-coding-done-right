@@ -15,7 +15,18 @@ extension CaptureSession {
             endRun(withError: Self.noAudioMessage)
             return
         }
-        defer { try? FileManager.default.removeItem(at: audioURL) }
+        // The audio goes to the Recording Store once it has a transcript, so
+        // it can sit beside the History entry that transcript becomes.
+        var hasTranscript = false
+        defer {
+            if hasTranscript {
+                Task { [recordingStore, conversationID = run.conversationID] in
+                    await recordingStore.take(audioURL, for: conversationID)
+                }
+            } else {
+                try? FileManager.default.removeItem(at: audioURL)
+            }
+        }
         do {
             // Resolved once, before the wait: the Mode may have been switched
             // while the run was in flight, and the model waited for, the
@@ -47,6 +58,7 @@ extension CaptureSession {
                 return text
             }
             guard isCurrent(run) else { return }
+            hasTranscript = !rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
             let cursorContext = await run.cursorContext
             guard isCurrent(run) else { return }

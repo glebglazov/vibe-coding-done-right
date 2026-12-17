@@ -17,7 +17,12 @@ final class AppDependencies {
     let audioDeviceMonitor: AudioDeviceMonitor
     let inputLevelMonitor: InputLevelMonitor
     let mediaPlaybackController: MediaPlaybackController
-    let transcriptionHistory: HistoryStoreProxy
+    /// History as every screen and pipeline sees it: deleting an entry
+    /// deletes its stored recording.
+    let transcriptionHistory: RecordingAwareHistoryStore
+    /// Holds History until the Local Store is open.
+    private let historyProxy: HistoryStoreProxy
+    let recordingStore: FileRecordingStore
     let substitutionStore: SubstitutionStoreProxy
     let styleRegistry: StyleRegistry
     let frontmostAppMonitor: FrontmostAppMonitor
@@ -87,7 +92,14 @@ final class AppDependencies {
         self.transcriptionLibrary = transcriptionLibrary
         let mediaPlayback = MediaPlaybackController()
         self.mediaPlaybackController = mediaPlayback
-        let history = HistoryStoreProxy()
+        let historyProxy = HistoryStoreProxy()
+        self.historyProxy = historyProxy
+        let recordingStore = FileRecordingStore(
+            storageRoot: FileHistoryStore.localStorageRoot,
+            defaults: .standard
+        )
+        self.recordingStore = recordingStore
+        let history = RecordingAwareHistoryStore(history: historyProxy, recordingStore: recordingStore)
         self.transcriptionHistory = history
         let substitutions = SubstitutionStoreProxy()
         self.substitutionStore = substitutions
@@ -171,10 +183,12 @@ final class AppDependencies {
                 styleProvider: { .casual },
                 discardedCaptures: VerbatimDiscardedCaptureFinalizer(
                     history: history,
+                    recordingStore: recordingStore,
                     decodeTurnstile: decodeTurnstile,
                     modelReadinessPollingInterval: CaptureSession.modelReadinessPollingInterval
                 ),
-                decodeTurnstile: decodeTurnstile
+                decodeTurnstile: decodeTurnstile,
+                recordingStore: recordingStore
             )
         )
         self.session = captureSession
@@ -225,6 +239,7 @@ final class AppDependencies {
         await bootstrapHistory()
         await bootstrapSubstitutions()
         await audioDeviceMonitor.start()
+        Task { [recordingStore] in await recordingStore.load() }
 
         // Reading the Library is disk work — sizing every install — and nothing
         // waits on it, so it runs beside the Default's preparation rather than
@@ -335,7 +350,7 @@ final class AppDependencies {
         }
 
         let store = LocalHistoryStore(snapshot: snapshot)
-        await transcriptionHistory.setRealStore(store)
+        await historyProxy.setRealStore(store)
         Task { [settings] in
             await RetiredModeHistory.remove(
                 from: store,
