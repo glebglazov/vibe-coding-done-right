@@ -123,6 +123,7 @@ struct MainWindowView: View {
                             audioDeviceMonitor: dependencies.audioDeviceMonitor,
                             inputLevelMonitor: dependencies.inputLevelMonitor,
                             settings: dependencies.settings,
+                            recordingStore: dependencies.recordingStore,
                             hasMicrophonePermission: dependencies.hasMicrophonePermission
                         )
                     case .modes:

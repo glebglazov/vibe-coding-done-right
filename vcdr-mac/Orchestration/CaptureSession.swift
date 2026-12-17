@@ -145,6 +145,8 @@ final class CaptureSession {
         let discardedCaptures: any DiscardedCaptureFinalizer
         /// The one decode at a time, shared with `discardedCaptures`.
         let decodeTurnstile: DecodeTurnstile
+        /// Where a transcribed recording goes instead of the bin.
+        let recordingStore: any RecordingStore
     }
 
     // MARK: - Constants
@@ -193,6 +195,7 @@ final class CaptureSession {
     var styleProvider: @MainActor @Sendable () -> Style
     let discardedCaptures: any DiscardedCaptureFinalizer
     let decodeTurnstile: DecodeTurnstile
+    let recordingStore: any RecordingStore
 
     // MARK: - Public observable
 
@@ -273,6 +276,7 @@ final class CaptureSession {
         self.styleProvider = deps.styleProvider
         self.discardedCaptures = deps.discardedCaptures
         self.decodeTurnstile = deps.decodeTurnstile
+        self.recordingStore = deps.recordingStore
         self.destinationHotkey = DestinationHotkeyManager(registry: deps.hotkeyRegistry)
         wirePanelCallbacks()
         wireDestinationHotkeys()

@@ -37,6 +37,8 @@ struct CaptureSessionTestEnvironment {
     let suspendableRegistry: SuspendableHotkeyRegistry
     /// Where a ⇧⎋ Discard sends its recording, so a test can wait for the save.
     let discardedCaptures: VerbatimDiscardedCaptureFinalizer
+    /// Off unless a test turns it on, as in the app.
+    let recordingStore: FileRecordingStore
 
     private let userDefaultsSuiteName: String
 
@@ -124,8 +126,14 @@ struct CaptureSessionTestEnvironment {
         let preparedModels = PreparedModels()
         self.preparedModels = preparedModels
         let decodeTurnstile = DecodeTurnstile()
+        let recordingStore = FileRecordingStore(
+            directory: historyDir.appendingPathComponent(FileRecordingStore.folderName),
+            defaults: defaults
+        )
+        self.recordingStore = recordingStore
         let discardedCaptures = VerbatimDiscardedCaptureFinalizer(
             history: history,
+            recordingStore: recordingStore,
             decodeTurnstile: decodeTurnstile,
             modelReadinessPollingInterval: CaptureSession.modelReadinessPollingInterval
         )
@@ -147,7 +155,8 @@ struct CaptureSessionTestEnvironment {
                 overrides: overrides,
                 styleProvider: { .casual },
                 discardedCaptures: discardedCaptures,
-                decodeTurnstile: decodeTurnstile
+                decodeTurnstile: decodeTurnstile,
+                recordingStore: recordingStore
             )
         )
     }

@@ -4,6 +4,7 @@ struct AudioTabView: View {
     let audioDeviceMonitor: AudioDeviceMonitor
     let inputLevelMonitor: InputLevelMonitor
     let settings: AppSettings
+    let recordingStore: FileRecordingStore
     let hasMicrophonePermission: Bool
 
     var body: some View {
@@ -49,6 +50,8 @@ struct AudioTabView: View {
                 )
                 .help("Automatically pause music and other media while recording, resume when done.")
             }
+
+            RecordingsSettingsSection(store: recordingStore)
         }
         .formStyle(.grouped)
         .navigationTitle("Audio")
