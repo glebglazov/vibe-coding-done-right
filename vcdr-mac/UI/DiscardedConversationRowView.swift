@@ -9,6 +9,7 @@ struct DiscardedConversationRowView: View {
     let modes: [Mode]
     let isProcessing: Bool
     let failure: String?
+    let recordingActions: HistoryRecordingActions
     /// Nil processes with the recorded Mode.
     let onProcess: (Mode?) -> Void
     let onDelete: () -> Void
@@ -35,11 +36,7 @@ struct DiscardedConversationRowView: View {
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
-            Text(conversation.capturedAt.formatted(
-                .dateTime.month(.abbreviated).day().hour().minute()
-            ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            CaptureTimeLine(conversation: conversation, recordingActions: recordingActions)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
@@ -85,6 +82,10 @@ struct DiscardedConversationRowView: View {
         .disabled(isProcessing)
         Divider()
         Button("Copy") { ClipboardHelper.writeString(conversation.copyableText) }
+        if let recording = recordingActions.recording(for: conversation.id) {
+            Divider()
+            RecordingMenuItems(recording: recording, actions: recordingActions)
+        }
         Divider()
         Button("Delete", role: .destructive) { onDelete() }
     }
