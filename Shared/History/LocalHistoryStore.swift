@@ -154,6 +154,15 @@ final class LocalHistoryStore: HistoryStore, RecordFileSyncedStore {
         }
     }
 
+    /// The stored conversations with these ids, loaded or not. Ids the store
+    /// does not hold are left out. Read on a GCD thread.
+    func conversations(withIDs ids: Set<UUID>) async -> [Conversation] {
+        let database = database
+        return await withBlockingTask(qos: .utility) {
+            ids.compactMap { database.stored(id: $0)?.conversation }
+        }
+    }
+
     func clearAll() {
         database.deleteAll(deletedAt: Date())
         conversations.removeAll()

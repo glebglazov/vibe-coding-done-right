@@ -31,7 +31,7 @@ struct RecordingsSettingsSection: View {
 
             LabeledContent("Stored") {
                 VStack(alignment: .trailing) {
-                    Text(Self.describe(store.summary))
+                    Text(store.summary.label)
                     if store.summary.isFullOfPinned {
                         Text("Full of pinned recordings. New recordings are not kept.")
                             .font(.caption)
@@ -83,17 +83,5 @@ struct RecordingsSettingsSection: View {
     private func showInFinder() {
         try? RecordingDirectory(url: store.directory).ensureExists()
         NSWorkspace.shared.open(store.directory)
-    }
-
-    /// "37 recordings · 71 MB · 2 pinned".
-    private static func describe(_ summary: RecordingStoreSummary) -> String {
-        var parts = [
-            summary.count == 1 ? "1 recording" : "\(summary.count) recordings",
-            ByteCountFormatter.string(fromByteCount: summary.byteCount, countStyle: .file)
-        ]
-        if summary.pinnedCount > 0 {
-            parts.append("\(summary.pinnedCount) pinned")
-        }
-        return parts.joined(separator: " · ")
     }
 }

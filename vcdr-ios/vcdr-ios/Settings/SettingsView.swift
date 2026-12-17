@@ -45,6 +45,10 @@ struct SettingsView: View {
                 aiProcessingSection
                 syncSection
                 microphoneSection
+                RecordingsSettingsSection(
+                    store: coordinator.recordingStore,
+                    history: { [coordinator] in coordinator.conversationReader }
+                )
                 hotSessionSection
                 keyboardSection
                 appearanceSection

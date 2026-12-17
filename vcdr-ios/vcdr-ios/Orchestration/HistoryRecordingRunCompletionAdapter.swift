@@ -3,10 +3,14 @@ import Foundation
 @MainActor
 final class HistoryRecordingRunCompletionAdapter: RecordingRunCompletionAdapter {
     private var history: (any HistoryStore)?
+    /// Where a run's audio goes once its History entry is written. Nil:
+    /// nothing keeps audio, and the file is deleted.
+    private let recordingStore: (any RecordingStore)?
     private var pendingSuccesses: [RecordingRunSuccess] = []
 
-    init(history: (any HistoryStore)? = nil) {
+    init(history: (any HistoryStore)? = nil, recordingStore: (any RecordingStore)? = nil) {
         self.history = history
+        self.recordingStore = recordingStore
     }
 
     func complete(_ terminalState: RecordingRunTerminalState) async {
@@ -35,5 +39,16 @@ final class HistoryRecordingRunCompletionAdapter: RecordingRunCompletionAdapter 
             output: success.processed != nil ? success.finalText : nil,
             label: success.historyLabel
         )
+        handOffRecording(of: success)
+    }
+
+    /// The entry is written, so its audio can sit beside it.
+    private func handOffRecording(of success: RecordingRunSuccess) {
+        guard let url = success.recordingURL else { return }
+        guard let recordingStore else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        Task { await recordingStore.take(url, for: success.conversationID) }
     }
 }

@@ -70,6 +70,8 @@ struct RecordingTopBar: View {
                 history: history,
                 historySync: historySync,
                 reprocessor: conversationReprocessor,
+                recordingStore: coordinator.recordingStore,
+                recordingPlayer: coordinator.recordingPlayer,
                 focus: discardNotes.historyFocus
             )
             .preferredColorScheme(appearance.colorScheme)
@@ -115,6 +117,8 @@ private struct HistorySheet: View {
     let history: (any HistoryStore)?
     let historySync: SyncReconciler?
     let reprocessor: any ConversationReprocessor
+    let recordingStore: any RecordingStore
+    let recordingPlayer: RecordingPlayer
     let focus: UUID?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
@@ -123,7 +127,14 @@ private struct HistorySheet: View {
 
     var body: some View {
         if let history {
-            HistoryView(history: history, historySync: historySync, reprocessor: reprocessor, focus: focus)
+            HistoryView(
+                history: history,
+                historySync: historySync,
+                reprocessor: reprocessor,
+                recordingStore: recordingStore,
+                recordingPlayer: recordingPlayer,
+                focus: focus
+            )
         } else {
             NavigationStack {
                 ProgressView()

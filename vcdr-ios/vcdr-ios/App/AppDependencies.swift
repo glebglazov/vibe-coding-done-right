@@ -11,6 +11,8 @@ final class AppDependencies {
     let boot: AppBoot
     let hostAppSource: any HostAppSource
     let hostReturn: HostReturn
+    let recordingStore: FileRecordingStore
+    let recordingPlayer: RecordingPlayer
     private let remote: IntentRecordingRemote
 
     init() {
@@ -24,6 +26,10 @@ final class AppDependencies {
         let hotMicSession = HotMicSession(engine: engine, presence: card, keyboard: keyboard)
         let backgroundTasks = UIKitBackgroundTaskRunner()
         let historyWrites = HistoryStoreProxy()
+        let recordingStore = FileRecordingStore(storageRoot: FileHistoryStore.localStorageRoot, defaults: .standard)
+        let recordingPlayer = RecordingPlayer(session: SharedSessionPlayback())
+        self.recordingStore = recordingStore
+        self.recordingPlayer = recordingPlayer
         coordinator = RecordingFlowCoordinator(
             presence: card,
             keyboardChannel: keyboard,
@@ -33,8 +39,11 @@ final class AppDependencies {
             historyWrites: historyWrites,
             discardedRunFinalizer: HistoryDiscardedRunFinalizer(
                 history: historyWrites,
-                backgroundTasks: backgroundTasks
-            )
+                backgroundTasks: backgroundTasks,
+                recordingStore: recordingStore
+            ),
+            recordingStore: recordingStore,
+            recordingPlayer: recordingPlayer
         )
         conversationReprocessor = AIConversationReprocessor(
             history: historyWrites,

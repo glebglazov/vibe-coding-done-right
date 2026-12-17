@@ -34,12 +34,20 @@ final class HistoryDiscardedRunFinalizer: DiscardedRunFinalizer {
 
     private let history: any HistoryStore
     private let backgroundTasks: any BackgroundTaskRunner
+    /// Takes the run's audio once History holds its words. Nil: the audio is
+    /// deleted.
+    private let recordingStore: (any RecordingStore)?
     /// Kept after it ends: a wait on a finished task returns at once.
     private(set) var decodeInFlight: Task<Void, Never>?
 
-    init(history: any HistoryStore, backgroundTasks: any BackgroundTaskRunner) {
+    init(
+        history: any HistoryStore,
+        backgroundTasks: any BackgroundTaskRunner,
+        recordingStore: (any RecordingStore)? = nil
+    ) {
         self.history = history
         self.backgroundTasks = backgroundTasks
+        self.recordingStore = recordingStore
     }
 
     func finalize(_ discarded: DiscardedRun, report: @escaping @MainActor (DiscardedRunOutcome) -> Void) {
@@ -57,6 +65,7 @@ final class HistoryDiscardedRunFinalizer: DiscardedRunFinalizer {
         let text = await discarded.run.finishDiscarded()
         guard !text.isEmpty else {
             Logger.recording.info("Discarded run had no words: nothing saved")
+            await discarded.run.recordingFile?.delete()
             return .nothingSaved
         }
         let id = discarded.run.conversationID
@@ -65,7 +74,18 @@ final class HistoryDiscardedRunFinalizer: DiscardedRunFinalizer {
             inputSegments: [InputSegment(text: text)],
             choice: discarded.choice
         )
+        await handOffRecording(of: discarded.run)
         Logger.recording.info("Discarded run saved to History (\(text.count) chars)")
         return .saved(id)
+    }
+
+    /// The entry is written, so its audio can sit beside it.
+    private func handOffRecording(of run: RecordingRun) async {
+        guard let file = run.recordingFile else { return }
+        guard let recordingStore else {
+            await file.delete()
+            return
+        }
+        await recordingStore.take(file.url, for: run.conversationID)
     }
 }

@@ -6,6 +6,9 @@ struct RecordingRunSuccess: Equatable {
     let processed: String?
     let finalText: String
     let historyLabel: String?
+    /// The run's audio, when "Keep recent recordings" was on. The History
+    /// adapter hands it to the Recording Store when it writes the entry.
+    var recordingURL: URL?
 }
 
 struct RecordingRunFailure: Equatable {

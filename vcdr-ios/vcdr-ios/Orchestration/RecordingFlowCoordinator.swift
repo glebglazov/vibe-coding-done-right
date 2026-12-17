@@ -178,7 +178,16 @@ final class RecordingFlowCoordinator {
     /// `AppDependencies.substitutionStore` shell-first pattern.
     let substitutionStore = SubstitutionStoreProxy()
     private var isSubstitutionBootstrapRunning = false
-    let historyCompletionAdapter = HistoryRecordingRunCompletionAdapter()
+    let historyCompletionAdapter: HistoryRecordingRunCompletionAdapter
+    /// The recent recordings kept on this device. Its switch decides whether a
+    /// run writes audio at all.
+    let recordingStore: any RecordingStore
+    /// Plays a stored recording. A run starting stops it.
+    let recordingPlayer: RecordingPlayer
+    let runRecordingFiles: any RunRecordingFiles
+    /// Reads History entries by id for the export of recordings. Nil until
+    /// History is open.
+    private(set) var conversationReader: (any ConversationReading)?
     /// Which run is current. Its phase is the run's own; only
     /// `RecordingFlowCoordinator+RunControl` changes this.
     var activeRun: ActiveRecordingRun?
@@ -208,6 +217,8 @@ final class RecordingFlowCoordinator {
         backgroundTasks: (any BackgroundTaskRunner)? = nil,
         historyWrites: HistoryStoreProxy? = nil,
         discardedRunFinalizer: (any DiscardedRunFinalizer)? = nil,
+        recordingStore: (any RecordingStore)? = nil,
+        recordingPlayer: RecordingPlayer? = nil,
         makeStreamingSession: (() -> any RecordingStreamingSession)? = nil
     ) {
         let engine = recordingEngine ?? AudioRecorder()
@@ -230,8 +241,19 @@ final class RecordingFlowCoordinator {
         let historyWrites = historyWrites ?? HistoryStoreProxy()
         self.backgroundTasks = backgroundTasks
         self.historyWrites = historyWrites
-        self.discardedRunFinalizer = discardedRunFinalizer
-            ?? HistoryDiscardedRunFinalizer(history: historyWrites, backgroundTasks: backgroundTasks)
+        let recordingStore = recordingStore ?? FileRecordingStore(
+            storageRoot: FileHistoryStore.localStorageRoot,
+            defaults: .standard
+        )
+        self.recordingStore = recordingStore
+        self.recordingPlayer = recordingPlayer ?? RecordingPlayer()
+        self.runRecordingFiles = StoreRunRecordingFiles(store: recordingStore)
+        self.historyCompletionAdapter = HistoryRecordingRunCompletionAdapter(recordingStore: recordingStore)
+        self.discardedRunFinalizer = discardedRunFinalizer ?? HistoryDiscardedRunFinalizer(
+            history: historyWrites,
+            backgroundTasks: backgroundTasks,
+            recordingStore: recordingStore
+        )
         self.makeStreamingSession = makeStreamingSession
         let losses = engine.engineLosses()
         engineLossTask = Task { [weak self] in
@@ -322,22 +344,27 @@ final class RecordingFlowCoordinator {
             return
         }
         Logger.app.info("[LaunchProbe] bootstrapHistory after database open main=\(Thread.isMainThread)")
-        let history = LocalHistoryStore(snapshot: snapshot)
+        let localHistory = LocalHistoryStore(snapshot: snapshot)
+        // Every screen and pipeline writes through this wrapper, so deleting
+        // an entry deletes its stored recording. Sync stays on the local store.
+        let history = RecordingAwareHistoryStore(history: localHistory, recordingStore: recordingStore)
         self.history = history
+        conversationReader = localHistory
         historyCompletionAdapter.setHistory(history)
         historyWrites.setRealStore(history)
+        sweepOrphanRecordings(in: localHistory)
         LaunchTelemetry.mark(.historyReadable)
         // The record files are the sync transport, not the read path: the
         // reconciler resolves the iCloud container and merges it in behind a
         // history list that already answers.
         historySync = SyncReconciler.startIfEnabled(
-            store: history,
+            store: localHistory,
             dataset: HistorySync.dataset,
             defaults: defaults,
             watcher: containerWatcher
         )
         Logger.app.info("[LaunchProbe] bootstrapHistory exit main=\(Thread.isMainThread)")
-        Task { await RetiredAssistantHistory.remove(from: history) }
+        Task { await RetiredAssistantHistory.remove(from: localHistory) }
     }
 
     /// Deferred Substitutions bootstrap, mirroring `bootstrapHistory`: opens the
@@ -582,6 +609,7 @@ final class RecordingFlowCoordinator {
             ),
             transcriptProcessor: makeTranscriptProcessor(),
             completionAdapters: completionAdapters,
+            recordingFiles: runRecordingFiles,
             decodeInFlight: discardedRunFinalizer.decodeInFlight,
             currentSettings: { [weak self] in
                 guard let self else {

@@ -98,7 +98,7 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
     private func converter(for format: AVAudioFormat) -> AVAudioConverter? {
         if let converter = state.converter, converter.inputFormat == format { return converter }
         guard let converter = AVAudioConverter(from: format, to: outputFormat) else {
-            Logger.recording.error("No converter from \(format) to the recording format")
+            Logger.recordings.error("No converter from \(format) to the recording format")
             return nil
         }
         // Mixes every input channel into the mono file, instead of keeping
@@ -117,7 +117,7 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
             var error: NSError?
             let status = converter.convert(to: output, error: &error, withInputFrom: input)
             if output.frameLength > 0 { write(output) }
-            if let error { Logger.recording.error("Audio conversion failed: \(error)") }
+            if let error { Logger.recordings.error("Audio conversion failed: \(error)") }
             guard status == .haveData else { return }
         }
     }
@@ -128,7 +128,7 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
             try file.write(from: buffer)
             state.framesWritten += AVAudioFramePosition(buffer.frameLength)
         } catch {
-            Logger.recording.error("Could not write recording audio: \(error)")
+            Logger.recordings.error("Could not write recording audio: \(error)")
         }
         measure(buffer)
     }
@@ -150,14 +150,14 @@ nonisolated final class RecordingFileWriter: @unchecked Sendable {
         if state.firstSoundDelay == nil, peak >= Self.nonSilentPeak {
             let delay = startedAt.duration(to: .now)
             state.firstSoundDelay = delay
-            Logger.recording.info("First sound \(delay) after the start, from \(source)")
+            Logger.recordings.info("First sound \(delay) after the start, from \(source)")
         }
     }
 
     private func logSummary() {
         let seconds = Double(state.framesWritten) / Self.sampleRate
         let sound = state.firstSoundDelay.map { "first sound after \($0)" } ?? "no sound"
-        Logger.recording.info("Recorded \(seconds) s from \(source), \(sound): \(url.lastPathComponent)")
+        Logger.recordings.info("Recorded \(seconds) s from \(source), \(sound): \(url.lastPathComponent)")
     }
 }
 

@@ -32,3 +32,17 @@ nonisolated struct RecordingStoreSummary: Equatable, Sendable {
         isFullOfPinned = !pinned.isEmpty && pinned.reduce(0) { $0 + $1.byteCount } >= cap.byteLimit
     }
 }
+
+extension RecordingStoreSummary {
+    /// "37 recordings · 71 MB · 2 pinned".
+    var label: String {
+        var parts = [
+            count == 1 ? "1 recording" : "\(count) recordings",
+            ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file)
+        ]
+        if pinnedCount > 0 {
+            parts.append("\(pinnedCount) pinned")
+        }
+        return parts.joined(separator: " · ")
+    }
+}
