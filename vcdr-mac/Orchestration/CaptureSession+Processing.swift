@@ -19,7 +19,7 @@ extension CaptureSession {
         // it can sit beside the History entry that transcript becomes.
         var hasTranscript = false
         defer {
-            if hasTranscript {
+            if hasTranscript, recordingStore.isEnabled {
                 Task { [recordingStore, conversationID = run.conversationID] in
                     await recordingStore.take(audioURL, for: conversationID)
                 }

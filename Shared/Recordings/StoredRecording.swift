@@ -8,7 +8,8 @@ nonisolated struct StoredRecording: Equatable, Sendable, Identifiable {
     let url: URL
     let byteCount: Int64
     let duration: Duration
-    /// When the file came into the store. Rolling deletion removes the oldest first.
+    /// When the recording was made: its file's creation date, which a move into
+    /// the store keeps. Rolling deletion removes the oldest first.
     let storedAt: Date
     /// A Pinned Recording: rolling deletion never removes it.
     var isPinned: Bool

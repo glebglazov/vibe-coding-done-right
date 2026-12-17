@@ -130,6 +130,52 @@ struct FileRecordingStoreTests {
         #expect(await poll { store.recordings.isEmpty })
     }
 
+    @Test("A recording that arrives after its History entry was deleted is not kept")
+    func recordingAfterItsDeleteIsNotKept() async throws {
+        let store = makeStore()
+        let id = UUID()
+
+        await store.delete(conversationID: id)
+        await store.take(try makeRecording(), for: id)
+
+        #expect(store.recordings[id] == nil)
+        #expect(!exists(RecordingDirectory(url: store.directory).fileURL(for: id)))
+    }
+
+    @Test("At launch, recordings whose History entry is gone are deleted, pinned ones too")
+    func orphansFromAnEarlierLaunchAreDeleted() async throws {
+        let earlier = makeStore()
+        let kept = UUID()
+        let orphan = UUID()
+        await earlier.take(try makeRecording(), for: kept)
+        await earlier.take(try makeRecording(), for: orphan)
+        await earlier.setPinned(true, for: orphan)
+
+        let relaunched = makeStore()
+        let takenThisLaunch = UUID()
+        await relaunched.take(try makeRecording(), for: takenThisLaunch)
+        await relaunched.deleteOrphans(keepingEntries: [kept])
+
+        #expect(relaunched.recordings[kept] != nil)
+        #expect(relaunched.recordings[orphan] == nil)
+        #expect(!exists(RecordingDirectory(url: relaunched.directory).fileURL(for: orphan)))
+        #expect(relaunched.recordings[takenThisLaunch] != nil, "its History entry may still be on its way")
+        #expect(relaunched.summary.pinnedCount == 0)
+    }
+
+    @Test("Delete All right after launch deletes what earlier launches stored")
+    func deleteAllAtLaunchReachesTheDisk() async throws {
+        let earlier = makeStore()
+        let id = UUID()
+        await earlier.take(try makeRecording(), for: id)
+
+        let relaunched = makeStore()
+        await relaunched.deleteAll()
+
+        #expect(relaunched.recordings.isEmpty)
+        #expect(!exists(RecordingDirectory(url: relaunched.directory).fileURL(for: id)))
+    }
+
     private func poll(_ condition: () -> Bool) async -> Bool {
         let start = ContinuousClock.now
         while start.duration(to: .now) < Self.pollTimeout {

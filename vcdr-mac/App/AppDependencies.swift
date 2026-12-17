@@ -239,7 +239,6 @@ final class AppDependencies {
         await bootstrapHistory()
         await bootstrapSubstitutions()
         await audioDeviceMonitor.start()
-        Task { [recordingStore] in await recordingStore.load() }
 
         // Reading the Library is disk work — sizing every install — and nothing
         // waits on it, so it runs beside the Default's preparation rather than
@@ -351,6 +350,12 @@ final class AppDependencies {
 
         let store = LocalHistoryStore(snapshot: snapshot)
         await historyProxy.setRealStore(store)
+        Task { [recordingStore] in
+            await recordingStore.load()
+            guard !recordingStore.recordings.isEmpty else { return }
+            let entryIDs = await store.conversationIDs(matching: { _ in true })
+            await recordingStore.deleteOrphans(keepingEntries: Set(entryIDs))
+        }
         Task { [settings] in
             await RetiredModeHistory.remove(
                 from: store,

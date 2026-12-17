@@ -32,4 +32,9 @@ protocol RecordingStore: AnyObject, Observable {
 
     /// Deletes every recording, pinned ones included.
     func deleteAll() async
+
+    /// Deletes the recordings an earlier launch stored whose History entry is
+    /// gone: deleted on another device, by a sync, or never written because
+    /// the run failed after its transcript. Pinned ones too.
+    func deleteOrphans(keepingEntries entryIDs: Set<UUID>) async
 }

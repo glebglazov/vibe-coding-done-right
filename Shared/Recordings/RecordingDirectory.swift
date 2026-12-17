@@ -50,12 +50,24 @@ nonisolated struct RecordingDirectory: Sendable {
             try FileManager.default.removeItem(at: destination)
         }
         try FileManager.default.moveItem(at: source, to: destination)
-        return recording(at: destination, id: id, isPinned: false)
+        guard let stored = recording(at: destination, id: id, isPinned: false) else {
+            try? FileManager.default.removeItem(at: destination)
+            return nil
+        }
+        return stored
     }
 
     func remove(_ ids: some Sequence<UUID>) {
         for id in ids {
             try? FileManager.default.removeItem(at: fileURL(for: id))
+        }
+    }
+
+    /// Every recording and the pins, including files the store never read.
+    func removeAll() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == Self.fileExtension || file.lastPathComponent == Self.pinsFileName {
+            try? FileManager.default.removeItem(at: file)
         }
     }
 
