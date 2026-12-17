@@ -13,6 +13,7 @@ struct HistoryRow: View {
     private static let discardedLineWidth: CGFloat = 3
     private static let discardedLineSpacing: CGFloat = 10
     private static let spinnerScale: CGFloat = 0.6
+    private static let markSpacing: CGFloat = 10
 
     let conversation: Conversation
     let theme: Theme
@@ -20,6 +21,12 @@ struct HistoryRow: View {
     /// Set while "Process with AI" is at work on this entry.
     let choiceInProgress: ReprocessChoice?
     let failure: String?
+    /// What the row can do with the entry's stored recording.
+    let recordingActions: HistoryRecordingActions
+
+    private var recording: StoredRecording? {
+        recordingActions.recording(for: conversation.id)
+    }
 
     private var recordedChoice: RecordedOutputChoice? {
         guard case .discarded(let choice) = conversation.status else { return nil }
@@ -45,6 +52,10 @@ struct HistoryRow: View {
                 Button("Copy raw text") {
                     UIPasteboard.general.string = rawText
                 }
+            }
+            if let recording {
+                Divider()
+                RecordingMenuItems(recording: recording, actions: recordingActions)
             }
         }
     }
@@ -74,12 +85,22 @@ struct HistoryRow: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.primary)
             }
-            Text(conversation.capturedAt.formatted(
-                .dateTime.month(.abbreviated).day().hour().minute()
-            ))
-            .font(.system(size: 11, weight: .medium))
-            .tracking(1)
-            .foregroundStyle(theme.onSurfaceVariant)
+            HStack(spacing: Self.markSpacing) {
+                Text(conversation.capturedAt.formatted(
+                    .dateTime.month(.abbreviated).day().hour().minute()
+                ))
+                .font(.system(size: 11, weight: .medium))
+                .tracking(1)
+                .foregroundStyle(theme.onSurfaceVariant)
+                if let recording {
+                    RecordingMark(
+                        recording: recording,
+                        isPlaying: recordingActions.isPlaying(recording),
+                        showsPin: recordingActions.showsPin,
+                        theme: theme
+                    )
+                }
+            }
         }
     }
 

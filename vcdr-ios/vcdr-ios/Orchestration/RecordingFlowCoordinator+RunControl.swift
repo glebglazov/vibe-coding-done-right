@@ -60,6 +60,10 @@ extension RecordingFlowCoordinator {
 
         hotMicSession.recordIntentStarted()
 
+        // The recording would be heard in the new one, and the session is the
+        // recorder's from here.
+        recordingPlayer.stop()
+
         let id = RunID()
         let keyboardCompletion = KeyboardChannelRecordingRunCompletionAdapter(wire: keyboardWire, run: id, origin: origin)
         let run = makeRecordingRun(id: id, completionAdapters: [keyboardCompletion, historyCompletionAdapter])

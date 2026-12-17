@@ -141,7 +141,7 @@ final class AudioRecorder {
     /// Used to decide whether forcing the speaker would steal the user's audio
     /// from an external device they're actually listening on. Denylist (not
     /// allowlist) so future external port types default to "leave it alone".
-    private nonisolated static func hasExternalOutput(_ session: AVAudioSession) -> Bool {
+    nonisolated static func hasExternalOutput(_ session: AVAudioSession) -> Bool {
         session.currentRoute.outputs.contains { output in
             switch output.portType {
             case .builtInSpeaker, .builtInReceiver:

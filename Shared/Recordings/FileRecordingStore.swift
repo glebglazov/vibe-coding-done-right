@@ -72,7 +72,6 @@ final class FileRecordingStore: RecordingStore {
         self.init(directory: storageRoot.appendingPathComponent(Self.folderName), defaults: defaults)
     }
 
-    /// Returns once what earlier launches stored is read.
     func load() async {
         await loading?.value
     }

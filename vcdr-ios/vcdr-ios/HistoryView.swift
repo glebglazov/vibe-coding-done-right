@@ -4,6 +4,8 @@ struct HistoryView: View {
     let history: any HistoryStore
     let historySync: SyncReconciler?
     let reprocessor: any ConversationReprocessor
+    let recordingStore: any RecordingStore
+    let recordingPlayer: RecordingPlayer
     /// The entry the list opens on and marks: the one a Discard note's VIEW
     /// asked for.
     var focus: UUID?
@@ -13,6 +15,8 @@ struct HistoryView: View {
     @State private var copyConfirmationTask: Task<Void, Never>?
     @State private var showClearAllConfirmation = false
     @State private var discardedInSheet: Conversation?
+    @State private var sharedRecording: SharedFile?
+    @State private var diagnosticsUnlock = DiagnosticsUnlock()
 
     private var theme: Theme { Theme.current(for: colorScheme) }
     private static let copyConfirmationDuration: Duration = .seconds(1.5)
@@ -77,9 +81,23 @@ struct HistoryView: View {
                 )
                 .environment(\.theme, theme)
             }
+            .sheet(item: $sharedRecording) { file in
+                ActivityShareSheet(file: file) { sharedRecording = nil }
+            }
+            // Playback ends with the list: nothing else would stop it.
+            .onDisappear { recordingPlayer.stop() }
             // The next visit starts from the whole list.
             .onDisappear { history.filter = .all }
         }
+    }
+
+    private var recordingActions: HistoryRecordingActions {
+        HistoryRecordingActions(
+            store: recordingStore,
+            player: recordingPlayer,
+            showsPin: diagnosticsUnlock.showsSurfaces,
+            share: { sharedRecording = SharedFile(url: $0.url) }
+        )
     }
 
     /// The chips stay while the Discarded filter is on, so an empty filtered
@@ -110,7 +128,8 @@ struct HistoryView: View {
                         theme: theme,
                         isCopied: copiedConversationID == conversation.id,
                         choiceInProgress: reprocessor.choiceInProgress(for: conversation.id),
-                        failure: reprocessor.failure(for: conversation.id)
+                        failure: reprocessor.failure(for: conversation.id),
+                        recordingActions: recordingActions
                     )
                     .id(conversation.id)
                     .listRowBackground(conversation.id == focus ? theme.surfaceHigh : theme.surfaceLowest)

@@ -19,6 +19,9 @@ protocol RecordingStore: AnyObject, Observable {
     /// The folder the recordings live in.
     var directory: URL { get }
 
+    /// Returns once what earlier launches stored is read.
+    func load() async
+
     /// Takes a finished recording's file away from its caller: moves it into
     /// the store under `conversationID` and applies rolling deletion when the
     /// switch is on, deletes it otherwise.

@@ -15,6 +15,7 @@ final class RecordingRun {
     let streaming: any RecordingStreamingSession
     private let transcriptProcessor: TranscriptProcessor
     private let completionAdapters: [any RecordingRunCompletionAdapter]
+    let recordingFiles: (any RunRecordingFiles)?
     let clock: HotMicClock
     /// A discarded run that is still decoding. Transcription setup waits for
     /// it, so two decodes never run at once (ADR-0010). The audio captured
@@ -34,6 +35,10 @@ final class RecordingRun {
     @ObservationIgnored var armingDeadlineTask: Task<Void, Never>?
     @ObservationIgnored private var latestLiveTranscript = ""
     @ObservationIgnored var hasReceivedFirstAudioBuffer = false
+    /// The audio of this run, while one is kept. See `RecordingRun+RecordingFile`.
+    @ObservationIgnored var recordingFile: RunRecordingFile?
+    /// Set by `discard()` before the run ends, so the ending keeps the audio.
+    @ObservationIgnored var isDiscarded = false
 
     init(
         id: RunID = RunID(),
@@ -41,6 +46,7 @@ final class RecordingRun {
         streaming: any RecordingStreamingSession,
         transcriptProcessor: TranscriptProcessor,
         completionAdapters: [any RecordingRunCompletionAdapter],
+        recordingFiles: (any RunRecordingFiles)? = nil,
         clock: HotMicClock? = nil,
         decodeInFlight: Task<Void, Never>? = nil,
         currentSettings: @escaping @MainActor () -> Settings,
@@ -55,6 +61,7 @@ final class RecordingRun {
         self.streaming = streaming
         self.transcriptProcessor = transcriptProcessor
         self.completionAdapters = completionAdapters
+        self.recordingFiles = recordingFiles
         // Optional so the default can be built inside this `@MainActor` init —
         // default-argument expressions evaluate in a nonisolated context.
         self.clock = clock ?? SystemHotMicClock()
@@ -92,11 +99,14 @@ final class RecordingRun {
         // `startCapture` returning — a hung engine start must still fail honest.
         startArmingDeadline()
 
-        let lease = await audioRecorder.startCapture(for: id) { [streaming] buffer in
+        guard await openRecordingFile() else { return false }
+        let file = recordingFile
+        let lease = await audioRecorder.startCapture(for: id) { [streaming, file] buffer in
             Task { @MainActor [weak self] in
                 self?.noteFirstAudioBuffer()
             }
             streaming.streamAudio(buffer)
+            file?.append(buffer)
         }
 
         guard case .arming = phase else {
@@ -208,7 +218,8 @@ final class RecordingRun {
             transcript: output.transcript,
             processed: output.processed,
             finalText: output.finalText,
-            historyLabel: output.historyLabel
+            historyLabel: output.historyLabel,
+            recordingURL: recordingFile?.url
         ))
         return await finish(terminal)
     }
@@ -236,6 +247,7 @@ final class RecordingRun {
             releaseCapture()
         case .ended(let terminal):
             releaseCapture()
+            await settleRecordingFile(for: terminal)
             logTerminal(terminal)
             onTranscribingMessage("")
             for adapter in completionAdapters {

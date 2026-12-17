@@ -9,6 +9,7 @@ extension RecordingRun {
     /// `finishDiscarded()`.
     func discard() async {
         guard case .capturing = phase else { return }
+        isDiscarded = true
         await finish(.cancellation)
     }
 
