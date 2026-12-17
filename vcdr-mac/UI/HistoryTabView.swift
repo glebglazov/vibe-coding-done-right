@@ -5,6 +5,7 @@ struct HistoryTabView: View {
     let historySync: SyncReconciler?
     let settings: AppSettings
     let reprocessor: any ConversationReprocessor
+    let recordingActions: HistoryRecordingActions
     @State private var showClearAllConfirmation = false
 
     var body: some View {
@@ -26,6 +27,7 @@ struct HistoryTabView: View {
             }
         }
         .navigationTitle("History")
+        .onDisappear { recordingActions.player.stop() }
         .toolbar {
             ToolbarItem(placement: .status) {
                 SyncIndicator(reconciler: historySync)
@@ -58,7 +60,7 @@ struct HistoryTabView: View {
             Button("Clear All", role: .destructive) { history.clearAll() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently deletes all transcriptions. This cannot be undone.")
+            Text("This permanently deletes all transcriptions and their stored recordings. This cannot be undone.")
         }
     }
 
@@ -93,12 +95,14 @@ struct HistoryTabView: View {
                 modes: settings.modes,
                 isProcessing: reprocessor.processingIDs.contains(conversation.id),
                 failure: reprocessor.failures[conversation.id],
+                recordingActions: recordingActions,
                 onProcess: { mode in Task { await reprocessor.process(conversation, with: mode) } },
                 onDelete: { history.removeConversation(id: conversation.id) }
             )
         } else {
             ConversationRowView(
                 conversation: conversation,
+                recordingActions: recordingActions,
                 onDelete: { history.removeConversation(id: conversation.id) }
             )
         }
@@ -107,6 +111,7 @@ struct HistoryTabView: View {
 
 private struct ConversationRowView: View {
     let conversation: Conversation
+    let recordingActions: HistoryRecordingActions
     let onDelete: () -> Void
 
     var body: some View {
@@ -126,18 +131,18 @@ private struct ConversationRowView: View {
                 showCopyButton: true
             )
 
-            // Timestamp
-            Text(conversation.capturedAt.formatted(
-                .dateTime.month(.abbreviated).day().hour().minute()
-            ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            CaptureTimeLine(conversation: conversation, recordingActions: recordingActions)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
         .contextMenu {
             Button("Copy") {
                 ClipboardHelper.writeString(conversation.copyableText)
+            }
+
+            if let recording = recordingActions.recording(for: conversation.id) {
+                Divider()
+                RecordingMenuItems(recording: recording, actions: recordingActions)
             }
 
             Divider()

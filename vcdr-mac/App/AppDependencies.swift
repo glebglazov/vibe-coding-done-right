@@ -23,6 +23,7 @@ final class AppDependencies {
     /// Holds History until the Local Store is open.
     private let historyProxy: HistoryStoreProxy
     let recordingStore: FileRecordingStore
+    let recordingPlayer = RecordingPlayer()
     let substitutionStore: SubstitutionStoreProxy
     let styleRegistry: StyleRegistry
     let frontmostAppMonitor: FrontmostAppMonitor

@@ -163,7 +163,12 @@ struct MainWindowView: View {
                             history: dependencies.transcriptionHistory,
                             historySync: dependencies.historySync,
                             settings: dependencies.settings,
-                            reprocessor: dependencies.conversationReprocessor
+                            reprocessor: dependencies.conversationReprocessor,
+                            recordingActions: HistoryRecordingActions(
+                                store: dependencies.recordingStore,
+                                player: dependencies.recordingPlayer,
+                                showsPin: diagnosticsUnlock.showsSurfaces
+                            )
                         )
                     case .diagnostics:
                         #if DEBUG
