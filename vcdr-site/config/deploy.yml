@@ -1,0 +1,22 @@
+# The release site: the download page, the privacy policy and the Sparkle appcast.
+# It runs beside vcdr-server, behind the same kamal-proxy. Kamal builds from the
+# committed tree, so commit a change (a new appcast entry too) before `kamal deploy`.
+service: vcdr-site
+image: vcdr_site
+
+servers:
+  web:
+    - 46.224.236.113
+
+proxy:
+  ssl: true
+  host: vcdr.glebglazov.me
+  app_port: 80
+  healthcheck:
+    path: /up
+
+registry:
+  server: localhost:5555
+
+builder:
+  arch: amd64
