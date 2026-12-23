@@ -77,8 +77,10 @@
               mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
       color: rgb(var(--glow));
     }
+    /* Only the final join animates, so the line holds still while it spins. */
+    .done .reel { transition: width .7s cubic-bezier(.2, .8, .2, 1); }
     .reel ul { list-style: none; margin: 0; padding: 0; will-change: transform; }
-    .reel li { height: 1.3em; line-height: 1.3em; white-space: nowrap; width: max-content; }
+    .reel li { height: 1.3em; line-height: 1.3em; white-space: nowrap; width: max-content; text-align: center; }
     .tagline { margin: 0; max-width: 32rem; color: var(--muted); font-size: clamp(1rem, 2.2vw, 1.2rem); }
 
     .links {
@@ -165,22 +167,19 @@
   fitTitle();
   // Fractional: a rounded row height drifts by a pixel per row over the whole reel.
   const rowHeight = items[0].getBoundingClientRect().height;
-  // The reel is as wide as the word in its window, and between two words it
-  // takes a width between theirs, so "Done Right" stays next to the word.
+  // While it spins, the reel is as wide as its widest word, so the line keeps
+  // still. When it stops, it narrows to the final word and "Vibe" and
+  // "Done Right" move in next to it.
   const widths = items.map(widthOf);
-  const setReelWidth = (row) => {
-    const i = Math.min(Math.floor(row), items.length - 1);
-    const next = Math.min(i + 1, items.length - 1);
-    const width = widths[i] + (widths[next] - widths[i]) * (row - i);
-    reel.style.setProperty("--reel-width", width.toFixed(1) + "px");
-  };
-  setReelWidth(0);
+  const setReelWidth = (width) => reel.style.setProperty("--reel-width", width + "px");
+  setReelWidth(Math.max(...widths));
+  for (const li of items) li.style.width = "100%";
 
   const finish = () => {
     list.style.transform = `translateY(${-(items.length - 1) * rowHeight}px)`;
     logo.style.setProperty("--p", 1);
-    setReelWidth(items.length - 1);
     stage.classList.add("done");
+    setReelWidth(widths[widths.length - 1]);
   };
 
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -193,7 +192,6 @@
       const t = Math.min((now - start) / duration, 1);
       const row = easeOut(t) * (items.length - 1);
       list.style.transform = `translateY(${-row * rowHeight}px)`;
-      setReelWidth(row);
       logo.style.setProperty("--p", t.toFixed(3));
       if (t < 1) requestAnimationFrame(frame); else finish();
     };
