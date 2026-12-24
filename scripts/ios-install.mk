@@ -1,0 +1,6 @@
+# The install target of scripts/ios-install, for any Makefile to include after it sets IOS_PROJECT or
+# IOS_WORKSPACE, IOS_SCHEME and IOS_PREPARE. DEVICE, CONFIG, LAUNCH and TEAM come from the make command line.
+.PHONY: install
+install:
+	@IOS_PROJECT='$(IOS_PROJECT)' IOS_WORKSPACE='$(IOS_WORKSPACE)' IOS_SCHEME='$(IOS_SCHEME)' IOS_PREPARE='$(IOS_PREPARE)' \
+	 DEVICE='$(DEVICE)' CONFIG='$(CONFIG)' LAUNCH='$(LAUNCH)' TEAM='$(TEAM)' scripts/ios-install

@@ -92,4 +92,6 @@
 
 - **Do not use iOS simulators.** Skip all `mcp__XcodeBuildMCP__*_sim` tools, `xcodebuild -destination 'platform=iOS Simulator...'`, and `simctl` for the iOS target. Simulators are disk-heavy and the maintainer tests on a physical device.
 - When iOS verification is needed, ask the maintainer to run on their real device and report results. Plain `xcodebuild build` (no simulator destination) is acceptable for compile-only checks.
+- `make install DEVICE=<id or name>` builds Release, installs it on a paired iPhone or iPad, and opens the app. Without `DEVICE` it prints the devices; `scripts/ios-install --list --json` lists them. `make` exits 2 for every failure, so read the code of `scripts/ios-install` in its last line, `make: *** [install] Error <code>`: 2 a choice is needed (the message says which), 3 the device is locked or out of reach (ask the maintainer to unlock it), 4 the install or launch failed. A person runs `make install` and picks the device from the list.
+- To install with another Apple team, add `TEAM=<team id>`. Bundle ids and app groups belong to one team, so first change, in the project and in both `.entitlements` files: the bundle ids `glebglazov.vcdr-ios`, `glebglazov.vcdr-ios.keyboard` and `glebglazov.vcdr-ios.vcdr-widgets`, and the app group `group.glebglazov.vcdr-ios`.
 - macOS target is unaffected — build/run locally as normal.
