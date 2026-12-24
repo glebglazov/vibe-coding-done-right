@@ -3,8 +3,9 @@
 # VCDR Release Build Script
 # Archives, Developer ID-signs, notarizes and staples the app, then packages a DMG
 # that launches on any Mac — not just the ones in a development provisioning profile.
-# With --publish it also puts the DMG on GitHub Releases and adds it to the Sparkle
-# appcast in site/appcast.xml, which the release site serves to installed copies.
+# With --publish it also puts the DMG on GitHub Releases, adds it to the Sparkle
+# appcast in vcdr-site/public/appcast.xml, and deploys the release site, which serves
+# the appcast to installed copies.
 
 set -euo pipefail
 
@@ -42,7 +43,7 @@ BUILD_DIR="$(mktemp -d)"
 # at a known path.
 DERIVED_DATA="${DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/vcdr-release}"
 SPARKLE_BIN="$DERIVED_DATA/SourcePackages/artifacts/sparkle/Sparkle/bin"
-APPCAST="site/appcast.xml"
+APPCAST="vcdr-site/public/appcast.xml"
 ARCHIVE="$BUILD_DIR/VCDR.xcarchive"
 EXPORT_DIR="$BUILD_DIR/export"
 APP="$EXPORT_DIR/VCDR.app"
@@ -311,7 +312,17 @@ mkdir -p "$(dirname "$APPCAST")"
 cp "$STAGE/appcast.xml" "$APPCAST"
 git add "$APPCAST"
 git commit -q -m "chore(release): offer VCDR $VERSION to installed copies"
+
+# Kamal builds the site from the commit above, so installed copies see the new entry
+# as soon as the deploy ends.
 echo ""
-echo "✅ $TAG is on GitHub Releases, and $APPCAST has the new entry."
-echo "📝 Push the appcast commit. The site deploys it, and installed copies see $VERSION:"
+echo "🌐 Deploying the release site..."
+if ! (cd vcdr-site && kamal deploy); then
+    echo "❌ The deploy failed. $TAG is on GitHub Releases and the appcast commit is made;"
+    echo "   deploy it again with:  (cd vcdr-site && kamal deploy)"
+    exit 1
+fi
+echo ""
+echo "✅ $TAG is on GitHub Releases, and the release site offers it to installed copies."
+echo "📝 Push the appcast commit:"
 echo "     git push"
