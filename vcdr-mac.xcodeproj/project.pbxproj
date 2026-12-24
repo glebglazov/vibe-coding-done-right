@@ -395,7 +395,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "vcdr-mac/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VCDR;
-				SPARKLE_PUBLIC_ED_KEY = "";
+				SPARKLE_PUBLIC_ED_KEY = "ZelJYLUvK6LvViaSDNCZ3i4iAYUv2WTuqVWsFvuUOQo=";
 				INFOPLIST_KEY_CFBundleName = VCDR;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
@@ -429,7 +429,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "vcdr-mac/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VCDR;
-				SPARKLE_PUBLIC_ED_KEY = "";
+				SPARKLE_PUBLIC_ED_KEY = "ZelJYLUvK6LvViaSDNCZ3i4iAYUv2WTuqVWsFvuUOQo=";
 				INFOPLIST_KEY_CFBundleName = VCDR;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
