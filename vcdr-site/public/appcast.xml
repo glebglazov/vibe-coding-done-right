@@ -2,5 +2,15 @@
 <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>VCDR</title>
+        <item>
+            <title>1.0.0</title>
+            <pubDate>Thu, 24 Dec 2026 13:22:09 +0100</pubDate>
+            <link>https://vcdr.glebglazov.me</link>
+            <sparkle:version>914</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/glebglazov/vibe-coding-done-right/releases/download/v1.0.0/VCDR-1.0.0.dmg" length="16113246" type="application/octet-stream" sparkle:edSignature="NvzIEFlK9oWcsuNDWLQdIyBqSw4Hv8mnm6NnQ2ZaMXFAVGLu7Ht95ILU5APSUgHfQYvAe7HCkOovj4+2K3MIDA=="/>
+        </item>
     </channel>
 </rss>
