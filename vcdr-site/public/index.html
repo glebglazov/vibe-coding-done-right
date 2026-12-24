@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>VCDR: Vibe Coding Done Right</title>
+  <meta name="description" content="Dictation for the Mac, iPhone and iPad. A speech model on your device turns your voice into text, where you write.">
+  <link rel="icon" href="favicon.png">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f6f4;
+      --fg: #18181b;
+      --muted: #6b6b73;
+      --glow: 10, 95, 214;
+      --button: #18181b;
+      --button-fg: #ffffff;
+      --line: #d9d9de;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d0d10;
+        --fg: #f4f4f6;
+        --muted: #9a9aa3;
+        --glow: 122, 180, 255;
+        --button: #f4f4f6;
+        --button-fg: #0d0d10;
+        --line: #34343a;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      height: 100dvh;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: clamp(1.25rem, 4vh, 2.5rem); padding: 1.5rem; text-align: center;
+    }
+
+    /* The logo comes out of the dark as the reel spins, and shines when it stops. */
+    .logo {
+      position: relative;
+      width: clamp(96px, 18vh, 168px); aspect-ratio: 1;
+      border-radius: 23%;
+      opacity: var(--p, 0);
+      transform: scale(calc(.86 + .14 * var(--p, 0)));
+      filter: drop-shadow(0 0 calc(48px * var(--p, 0)) rgba(var(--glow), calc(.55 * var(--p, 0))));
+    }
+    .logo img { width: 100%; height: 100%; border-radius: inherit; display: block; }
+    .logo::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.65) 50%, transparent 65%);
+      background-size: 250% 100%; background-position: 130% 0;
+      mix-blend-mode: soft-light;
+      animation: shine 3.2s ease-in-out infinite;
+    }
+    @keyframes shine { 0%, 35% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
+
+    h1 {
+      margin: 0; font-weight: 700; letter-spacing: -.02em;
+      font-size: clamp(1.4rem, 7.2vw, 4.4rem); line-height: 1.15; white-space: nowrap;
+      display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; column-gap: .28em;
+    }
+    /* The slot-machine window: one line in focus, the next words fade above and below. */
+    .reel {
+      position: relative; display: inline-block; height: 1.3em; overflow: hidden;
+      width: var(--reel-width, 5em);
+      -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+              mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+      color: rgb(var(--glow));
+    }
+    /* Only the final join animates, so the line holds still while it spins. */
+    .done .reel { transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+    .reel ul { list-style: none; margin: 0; padding: 0; will-change: transform; }
+    .reel li { height: 1.3em; line-height: 1.3em; white-space: nowrap; width: max-content; text-align: center; }
+    .tagline { margin: 0; max-width: 32rem; color: var(--muted); font-size: clamp(1rem, 2.2vw, 1.2rem); }
+
+    .links {
+      display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center;
+      opacity: 0; transform: translateY(12px); pointer-events: none;
+      transition: opacity .8s ease, transform .8s cubic-bezier(.2, .8, .2, 1);
+    }
+    .done .links { opacity: 1; transform: none; pointer-events: auto; }
+    .button {
+      display: inline-flex; flex-direction: column; align-items: center; min-width: 13rem;
+      padding: .7rem 1.4rem; border-radius: 12px; text-decoration: none;
+      background: var(--button); color: var(--button-fg); font-weight: 600;
+    }
+    .button small { font-weight: 400; opacity: .7; font-size: .8rem; }
+    .button.secondary { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+
+    footer { padding: 0 1rem max(1rem, env(safe-area-inset-bottom)); text-align: center; font-size: .85rem; color: var(--muted); }
+    footer a { color: inherit; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .logo::after { animation: none; }
+      .links, .done .reel { transition: none; }
+    }
+  </style>
+</head>
+<body>
+<main id="stage">
+  <div class="logo" aria-hidden="true"><img src="icon.png" alt=""></div>
+  <h1 aria-label="Vibe Coding Done Right">
+    <span>Vibe</span>
+    <span class="reel" aria-hidden="true"><ul id="words"></ul></span>
+    <span>Done Right</span>
+  </h1>
+  <p class="tagline">Speak, and VCDR types where you write. A speech model on your
+    device makes the text, so your voice stays with you.</p>
+  <nav class="links" aria-label="Downloads">
+    <a class="button" href="https://github.com/glebglazov/vibe-coding-done-right/releases/latest">
+      DMG for Mac<small>macOS 15 or later, Apple silicon</small></a>
+    <a class="button secondary" href="#" aria-disabled="true">
+      App Store for iOS<small>iPhone and iPad, coming soon</small></a>
+  </nav>
+</main>
+<footer>
+  <a href="privacy.html">Privacy policy</a> ·
+  <a href="https://github.com/glebglazov/vibe-coding-done-right/issues">Support</a> ·
+  <a href="https://github.com/glebglazov/vibe-coding-done-right">Source code</a>
+</footer>
+<script>
+  // Each word makes a phrase in the form of the name: "Vibe Cooking Done Right".
+  const words = ["Chatting", "Cooking", "Crafting", "Creating", "Composing",
+    "Checking", "Calling", "Curating", "Commenting"];
+  const final = "Coding";
+  const spins = 3;
+  const duration = 5200;
+
+  const stage = document.getElementById("stage");
+  const list = document.getElementById("words");
+  const reel = list.parentElement;
+  const logo = document.querySelector(".logo");
+  const sequence = [...Array(spins)].flatMap(() => words).concat(final);
+  for (const word of sequence) {
+    const li = document.createElement("li");
+    li.textContent = word;
+    list.append(li);
+  }
+
+  const widthOf = (el) => Math.ceil(el.getBoundingClientRect().width);
+  const items = [...list.children];
+
+  // On a narrow screen the title gets smaller, until its longest phrase fits
+  // on one line.
+  const title = document.querySelector("h1");
+  const fitTitle = () => {
+    const [vibe, , done] = title.children;
+    const gap = parseFloat(getComputedStyle(title).columnGap);
+    const longest = vibe.getBoundingClientRect().width + done.getBoundingClientRect().width
+      + 2 * gap + Math.max(...items.map(widthOf));
+    const pad = getComputedStyle(stage);
+    const room = stage.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+    if (longest > room) {
+      title.style.fontSize = (parseFloat(getComputedStyle(title).fontSize) * room / longest) + "px";
+    }
+  };
+  fitTitle();
+  // Fractional: a rounded row height drifts by a pixel per row over the whole reel.
+  const rowHeight = items[0].getBoundingClientRect().height;
+  // While it spins, the reel is as wide as its widest word, so the line keeps
+  // still. When it stops, it narrows to the final word and "Vibe" and
+  // "Done Right" move in next to it.
+  const widths = items.map(widthOf);
+  const setReelWidth = (width) => reel.style.setProperty("--reel-width", width + "px");
+  setReelWidth(Math.max(...widths));
+  for (const li of items) li.style.width = "100%";
+
+  const finish = () => {
+    list.style.transform = `translateY(${-(items.length - 1) * rowHeight}px)`;
+    logo.style.setProperty("--p", 1);
+    stage.classList.add("done");
+    setReelWidth(widths[widths.length - 1]);
+  };
+
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    finish();
+  } else {
+    // A slot machine: fast at first, then slower and slower until it stops.
+    const easeOut = (t) => 1 - Math.pow(1 - t, 4);
+    const start = performance.now();
+    const frame = (now) => {
+      const t = Math.min((now - start) / duration, 1);
+      const row = easeOut(t) * (items.length - 1);
+      list.style.transform = `translateY(${-row * rowHeight}px)`;
+      logo.style.setProperty("--p", t.toFixed(3));
+      if (t < 1) requestAnimationFrame(frame); else finish();
+    };
+    requestAnimationFrame(frame);
+  }
+</script>
+</body>
+</html>
