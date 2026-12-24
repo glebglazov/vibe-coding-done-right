@@ -13,4 +13,5 @@ nonisolated extension Logger {
     static let consistency = AppLog(subsystem: subsystem, category: "consistency")
     static let styles = AppLog(subsystem: subsystem, category: "styles")
     static let textTransform = AppLog(subsystem: subsystem, category: "textTransform")
+    static let updates = AppLog(subsystem: subsystem, category: "updates")
 }
