@@ -1,7 +1,6 @@
 import Foundation
 
-/// Pages of the release site that both apps link to. The site also serves the
-/// Mac app's Sparkle appcast, which `SUFeedURL` in vcdr-mac/Info.plist names.
+/// Pages of the release site that both apps link to.
 enum ReleaseSite {
     // MARK: - Constants
 
