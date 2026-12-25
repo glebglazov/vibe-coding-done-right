@@ -58,13 +58,16 @@ final class KeyboardDisplayModeManager {
     /// `expand()`/`collapse()` instead, because those have to order the frame
     /// change against the flag flip — a sink reacting to the flag can only
     /// ever run after it.
-    func activate() {
-        let collapsed = KeyboardDisplayModeStore.current() == .compact
+    func activate(hasFullAccess: Bool) {
+        let mode = KeyboardDisplayModeStore.current() ?? (hasFullAccess ? .compact : .full)
+        let collapsed = mode == .compact
         setCollapsed(collapsed)
         if collapsed { pinHeight(to: Self.compactKeyboardHeight) }
 
         keyboardContext.$isKeyboardCollapsed
             .removeDuplicates()
+            // The first value is the mode set above, not a choice of the user.
+            .dropFirst()
             .sink { collapsed in
                 KeyboardDisplayModeStore.set(collapsed ? .compact : .full)
             }

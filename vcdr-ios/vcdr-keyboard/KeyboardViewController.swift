@@ -35,14 +35,13 @@ class KeyboardViewController: KeyboardInputViewController {
         super.viewDidLoad()
         setup(for: .vcdr)
 
-        // Land in the persisted display mode before the first frame — absent
-        // key reads as Compact, so fresh installs and installs that used the
-        // keyboard before Compact existed both open collapsed.
+        // Land in the right display mode before the first frame: the one the
+        // user chose, or else Compact, or Full while Full Access is off.
         let modeManager = KeyboardDisplayModeManager(
             keyboardContext: state.keyboardContext,
             inputView: view
         )
-        modeManager.activate()
+        modeManager.activate(hasFullAccess: hasFullAccess)
         displayModeManager = modeManager
 
         // Refresh the cached enabled flag now; haptic generator construction

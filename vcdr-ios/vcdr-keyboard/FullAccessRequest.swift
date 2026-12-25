@@ -6,8 +6,11 @@ import SwiftUI
 /// globe key stay: App Review guideline 4.4.1 wants a keyboard that types without
 /// Full Access.
 struct FullAccessRequest: View {
+    private static let lineSpacing: CGFloat = 2
+    private static let minimumTextScale: CGFloat = 0.8
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Self.lineSpacing) {
             Text("Allow Full Access to dictate")
                 .font(.footnote.weight(.semibold))
             Text("Settings › General › Keyboard › Keyboards › VCDR")
@@ -15,7 +18,7 @@ struct FullAccessRequest: View {
                 .foregroundStyle(.secondary)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .minimumScaleFactor(Self.minimumTextScale)
         .accessibilityElement(children: .combine)
     }
 }
