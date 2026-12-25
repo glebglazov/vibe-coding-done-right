@@ -19,8 +19,8 @@ enum SharedConstants {
     static let aiConfiguredKey = "shared_ai_configured"
 
     /// Keyboard display mode (Compact/Full) — keyboard-local UI state, never
-    /// read by the app. Absent key → Compact, so fresh installs and installs
-    /// that predate the key both land in Compact on the next keyboard open.
+    /// read by the app. Absent key → Compact with Full Access, and Full without
+    /// it, because then the letter keys are all the keyboard can offer.
     static let keyboardDisplayModeKey = "keyboard_display_mode"
 
     /// Shared UserDefaults for App Group IPC between main app and keyboard extension.
@@ -58,9 +58,9 @@ enum SharedTextStyle: String, CaseIterable {
 /// flip in the live keyboard process — the keys are already built and come
 /// back instantly — never a reload.
 enum KeyboardDisplayMode: String {
-    /// Dictation controls only, no key rows. The default state.
+    /// Dictation controls only, no key rows. The default state with Full Access.
     case compact
-    /// Key rows plus the toolbar strip.
+    /// Key rows plus the toolbar strip. The default state without Full Access.
     case full
 }
 
@@ -69,10 +69,10 @@ enum KeyboardDisplayMode: String {
 /// because the app never reads this value and waking it for a keyboard-only
 /// visual flip would be wasted work.
 enum KeyboardDisplayModeStore {
-    /// The persisted mode. Absent or unreadable key → `.compact`.
-    static func current() -> KeyboardDisplayMode {
+    /// The persisted mode, or `nil` while the user has not chosen one.
+    static func current() -> KeyboardDisplayMode? {
         let raw = SharedConstants.sharedDefaults.string(forKey: SharedConstants.keyboardDisplayModeKey) ?? ""
-        return KeyboardDisplayMode(rawValue: raw) ?? .compact
+        return KeyboardDisplayMode(rawValue: raw)
     }
 
     static func set(_ mode: KeyboardDisplayMode) {

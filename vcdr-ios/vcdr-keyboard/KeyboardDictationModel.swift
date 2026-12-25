@@ -60,6 +60,10 @@ final class KeyboardDictationModel: ObservableObject {
     /// Source of truth for the AI pill.
     @Published var aiMode: AIPromptMode = .verbatim
     @Published var textStyle: SharedTextStyle = .casual
+    /// Off until the user allows Full Access. Read again each time the keyboard
+    /// appears, so the dictation controls come back as soon as the user returns
+    /// from Settings.
+    @Published var hasFullAccess = true
 
     /// AI mode and text style are fixed while a run listens (ADR-0010). The
     /// wire's `recording` covers Arming and Capturing alike.
