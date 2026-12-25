@@ -87,6 +87,10 @@ private struct ProviderDetailView: View {
             if consent.isAllowed(for: backend) {
                 keySections
             }
+
+            if !apiKey.isEmpty {
+                removeKeySection
+            }
         }
         .navigationTitle(backend.displayName)
         .navigationBarTitleDisplayMode(.inline)
@@ -102,7 +106,7 @@ private struct ProviderDetailView: View {
     /// until the user has read what goes and allowed it.
     private var sharingSection: some View {
         Section {
-            Text("When AI is on, or when you process a dictation again with AI, VCDR sends \(backend.displayName) the text of the dictation, the instructions of its Text Style, and the words and notes in your Dictionary, so that \(backend.displayName) can rewrite the text. VCDR sends no audio. The terms and privacy policy of \(backend.displayName) apply to this text.")
+            Text("When AI is on, or when you process a dictation again with AI, VCDR sends \(backend.displayName) the text of the dictation, the instructions for the AI, and the words and notes in your Dictionary, so that \(backend.displayName) can rewrite the text. VCDR sends no audio. The terms and privacy policy of \(backend.displayName) apply to this text.")
                 .font(.subheadline)
             if consent.isAllowed(for: backend) {
                 Button("Stop Sending Text to \(backend.displayName)", role: .destructive) {
@@ -153,12 +157,14 @@ private struct ProviderDetailView: View {
 
         if !apiKey.isEmpty {
             ProviderModelSection(picker: modelPicker, apiKey: apiKey)
+        }
+    }
 
-            Section {
-                Button("Remove Key", role: .destructive) {
-                    apiKey = ""
-                    isEditing = false
-                }
+    private var removeKeySection: some View {
+        Section {
+            Button("Remove Key", role: .destructive) {
+                apiKey = ""
+                isEditing = false
             }
         }
     }

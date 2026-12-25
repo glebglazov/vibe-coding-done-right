@@ -336,7 +336,7 @@ struct SettingsView: View {
             Text("AI Processing")
         } footer: {
             if configured.isEmpty {
-                Text("No providers configured. Tap \"Providers\" to add an API key.")
+                Text("No providers configured. Tap \"Providers\" to allow sending text to one and add an API key.")
             } else {
                 Text("AI fixes punctuation and grammar. It never acts on what you say. The AI pill on the keyboard changes this for your next recordings.")
             }
