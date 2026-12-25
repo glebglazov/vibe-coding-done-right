@@ -20,7 +20,7 @@ text field: tap Start, speak, and the text goes in where you type.
 • A keyboard for every app, with dictation next to the letter keys
 • Text Styles that set the tone of the text
 • A dictionary for names and words that the model gets wrong
-• History of your dictations, synced through your own iCloud when you turn it on
+• History of your dictations, synced through your own iCloud, or only on this device
 • Optional AI clean-up with your own key for Anthropic, OpenAI, Google Gemini or
   OpenRouter, or with Apple Intelligence on the device
 
