@@ -60,10 +60,10 @@ final class AppStoreScreenshots: XCTestCase {
         host.launch()
         let start = host.descendants(matching: .any).matching(NSPredicate(format: "label == 'Start'")).firstMatch
         // Each round answers what is on screen: a welcome, an iCloud alert or a tip that
-        // can come late, then the add button, then the globe key.
+        // can come late, the number keys (no globe there on iPad), the globe, the add button.
         for _ in 0..<Self.maxRounds where !start.waitForExistence(timeout: Self.rowTimeout) {
             let later = host.alerts.buttons["Not Now"].firstMatch
-            let steps = ["Continue", "Next keyboard", "New Reminder"].map { host.buttons[$0].firstMatch }
+            let steps = ["Continue", "letters", "Next keyboard", "New Reminder"].map { host.buttons[$0].firstMatch }
             if later.exists { later.tap() } else if let step = steps.first(where: \.exists) { tap(step) }
         }
         if !start.exists { dump(host, "reminders") }

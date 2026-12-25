@@ -46,3 +46,6 @@ scripts/ralph/
 
 # Local sbx config
 .sbx/config.local.toml
+
+# Screen dumps of a failed App Store screenshot run
+vcdr-ios/docs/app-store/screenshots/**/*.txt

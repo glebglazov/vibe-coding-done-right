@@ -41,3 +41,9 @@ a request the user starts. *Gleb confirms this answer: Apple's definition of
 
 - Privacy policy: https://vcdr.glebglazov.me/privacy.html
 - Support: https://github.com/glebglazov/vibe-coding-done-right/issues
+
+## Screenshots
+
+`scripts/app-store-screenshots` makes both sets again in `screenshots/`: five pictures
+for the 6.9" iPhone (1320 x 2868) and five for the 13" iPad (2064 x 2752). Upload them
+in the order of their numbers.
