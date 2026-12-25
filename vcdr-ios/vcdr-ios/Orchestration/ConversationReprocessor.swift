@@ -28,7 +28,6 @@ protocol ConversationReprocessor: AnyObject, Observable {
 @Observable
 final class AIConversationReprocessor: ConversationReprocessor {
     private static let taskName = "Process with AI"
-    static let noAIMessage = "AI is not set up. Add a provider in Settings."
     static let timedOutMessage = "AI did not answer in time. Try again."
 
     private let history: any HistoryStore
@@ -101,7 +100,7 @@ final class AIConversationReprocessor: ConversationReprocessor {
         for conversation: Conversation,
         choice: ReprocessChoice
     ) async -> Result<TranscriptProcessor.Output, ReprocessFailure> {
-        guard hasAICapability() else { return .failure(ReprocessFailure(message: Self.noAIMessage)) }
+        guard hasAICapability() else { return .failure(ReprocessFailure(message: TranscriptProcessor.noAIMessage)) }
 
         let dictionary = substitutions()
         let verbatim = conversation.inputSegments.filter { $0.capture == nil }.map(\.text).joined(separator: "\n")
@@ -130,7 +129,7 @@ final class AIConversationReprocessor: ConversationReprocessor {
         case .completed: return .success(output)
         case .timedOut: return .failure(ReprocessFailure(message: Self.timedOutMessage))
         case .error(let message): return .failure(ReprocessFailure(message: message))
-        case .idle, .processing: return .failure(ReprocessFailure(message: Self.noAIMessage))
+        case .idle, .processing: return .failure(ReprocessFailure(message: TranscriptProcessor.noAIMessage))
         }
     }
 }

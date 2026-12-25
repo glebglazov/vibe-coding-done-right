@@ -107,6 +107,35 @@ struct TranscriptProcessorTests {
         #expect(output.finalText == "local text ")
     }
 
+    @Test("a retry after the permission is withdrawn sends nothing and says why")
+    func retryWithoutCapabilityMakesNoCall() async {
+        var madeProvider = false
+        var sentText: String?
+        var status: TranscriptProcessor.AIProcessingStatus?
+        let processor = TranscriptProcessor(
+            makeAIProvider: {
+                madeProvider = true
+                return ProviderCascade(
+                    primary: FakeLLMProvider(behavior: .hang), fallback: nil, maxAttempts: 1,
+                    firstTextTimeout: .milliseconds(1), gapTimeout: .milliseconds(1)
+                )
+            },
+            onAIProcessingStatus: { status = $0 },
+            onAIInputText: { sentText = $0 }
+        )
+
+        let text = await processor.processWithAI(
+            localText: "local text",
+            settings: .init(promptMode: .dictation, textStyle: .casual, hasAICapability: false),
+            spellingHints: .none
+        )
+
+        #expect(text == "local text")
+        #expect(!madeProvider)
+        #expect(sentText == nil)
+        #expect(status == .error(TranscriptProcessor.noAIMessage))
+    }
+
     private static func processor(calling llm: FakeLLMProvider) -> TranscriptProcessor {
         TranscriptProcessor(
             makeAIProvider: {

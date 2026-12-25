@@ -41,6 +41,9 @@ struct TranscriptProcessor {
         self.onAIInputText = onAIInputText
     }
 
+    /// Why no AI call was made. A cloud provider needs both the key and the permission.
+    static let noAIMessage = "AI is not ready. In Settings, open Providers, allow sending text and add an API key."
+
     func interimText(for cleanedLiveTranscript: String, settings: Settings) -> String? {
         guard !usesAI(settings), !cleanedLiveTranscript.isEmpty else { return nil }
         return Self.finalize(cleanedLiveTranscript, settings: settings)
@@ -78,7 +81,12 @@ struct TranscriptProcessor {
         settings: Settings,
         spellingHints: SpellingHints
     ) async -> String {
-        await processWithAI(
+        // The user can withdraw the permission between a failed call and its retry.
+        guard settings.hasAICapability else {
+            onAIProcessingStatus(.error(Self.noAIMessage))
+            return localText
+        }
+        return await processWithAI(
             localText: localText,
             mode: settings.promptMode,
             spellingHints: spellingHints

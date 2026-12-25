@@ -52,7 +52,7 @@ struct ConversationReprocessorTests {
         await waitUntil { env.reprocessor.choiceInProgress(for: discarded.id) == nil }
 
         #expect(env.history.conversations.first?.status.isDiscarded == true)
-        #expect(env.reprocessor.failure(for: discarded.id) == AIConversationReprocessor.noAIMessage)
+        #expect(env.reprocessor.failure(for: discarded.id) == TranscriptProcessor.noAIMessage)
     }
 
     @Test("a choice the Mac recorded uses the current iOS style")
