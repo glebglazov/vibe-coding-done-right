@@ -1,0 +1,82 @@
+#!/bin/bash
+# Makes the App Store screenshots of VCDR Mobile in vcdr-ios/docs/app-store/screenshots.
+#   scripts/app-store-screenshots [iphone] [ipad]     both when no device is named
+# App Store Connect wants a 6.9" iPhone set (1320 x 2868) and a 13" iPad set
+# (2064 x 2752). Each set gets its own new simulator, which goes away at the end.
+# KEEP=1 keeps it. The app is a Release build with sample dictations in History.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP_ID=glebglazov.vcdr-ios
+GROUP_ID=group.glebglazov.vcdr-ios
+MODEL="${MODEL:-$HOME/Library/Application Support/VCDR/models/parakeet-ultra}"
+MAX_TRIES=90 # seconds to wait for the first launch on a new simulator
+OUT="$PWD/vcdr-ios/docs/app-store/screenshots"
+WORK="${WORK:-$(mktemp -d)}"
+[ $# -gt 0 ] || set -- iphone ipad
+[ -d "$MODEL" ] || { echo "No speech model at $MODEL. Install Parakeet Ultra in VCDR for Mac, or set MODEL."; exit 1; }
+
+xcodebuild build-for-testing -quiet -project vcdr-ios/vcdr-ios.xcodeproj -scheme app-store-screenshots \
+    -configuration Release -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+    COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$WORK/dd" ${SPM:+-clonedSourcePackagesDirPath "$SPM"}
+PRODUCTS="$WORK/dd/Build/Products"
+XCTESTRUN=$(ls "$PRODUCTS"/*.xctestrun | head -1)
+
+# A new simulator copies the languages and keyboards of the Mac, hides the on-screen
+# keyboard because the Mac's own counts as attached, and covers it with tips. iOS reads
+# these settings at boot only. The keyboard must be installed before it is turned on.
+settle() { # udid
+    set_default() { xcrun simctl spawn "$1" defaults write "${@:2}"; }
+    set_default "$1" -g AppleLanguages -array en-US
+    set_default "$1" -g AppleLocale en_US
+    set_default "$1" -g AppleKeyboards -array 'en_US@sw=QWERTY;hw=Automatic' $APP_ID.keyboard
+    set_default "$1" com.apple.Preferences AutomaticMinimizationEnabled -bool false
+    set_default "$1" com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+    xcrun simctl shutdown "$1"
+    xcrun simctl bootstatus "$1" -b >/dev/null
+}
+
+shoot() { # iphone|ipad
+    local kind=$1 type udid group dir="$OUT/$1"
+    case "$kind" in
+        iphone) type=com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max ;;
+        ipad) type=com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB ;;
+        *) echo "Unknown device: $kind"; return 1 ;;
+    esac
+    udid=$(xcrun simctl create "VCDR screenshots $kind" "$type")
+    [ -n "${KEEP:-}" ] || trap "xcrun simctl shutdown $udid; xcrun simctl delete $udid" EXIT
+    xcrun simctl bootstatus "$udid" -b >/dev/null
+    xcrun simctl install "$udid" "$PRODUCTS/Release-iphonesimulator/vcdr-ios.app"
+    settle "$udid"
+
+    # The first launch makes the database. The sample rows and the model go in after it.
+    xcrun simctl launch "$udid" $APP_ID >/dev/null
+    local tries=0
+    until group=$(xcrun simctl get_app_container "$udid" $APP_ID groups | awk -v g=$GROUP_ID '$1 == g { print $2 }') &&
+        sqlite3 -readonly "$group/VCDR/history.sqlite3" 'SELECT count(*) FROM conversations' >/dev/null 2>&1; do
+        tries=$((tries + 1))
+        [ $tries -lt $MAX_TRIES ] || { echo "$kind: VCDR made no database"; return 1; }
+        sleep 1
+    done
+    xcrun simctl terminate "$udid" $APP_ID
+    # The simulator has no iCloud account, so History would show a sync warning.
+    xcrun simctl spawn "$udid" defaults write "$group/Library/Preferences/$GROUP_ID" history.icloudSyncEnabled -bool false
+    python3 scripts/app-store-sample-history.py "$group/VCDR/history.sqlite3"
+    mkdir -p "$group/VCDR/models"
+    rm -rf "$group/VCDR/models/$(basename "$MODEL")"
+    cp -cR "$MODEL" "$group/VCDR/models/"
+
+    xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+    mkdir -p "$dir"
+    TEST_RUNNER_SCREENSHOT_DIR="$dir" xcodebuild test-without-building -xctestrun "$XCTESTRUN" \
+        -destination "id=$udid" -only-testing:vcdr-iosUITests/AppStoreScreenshots > "$WORK/$kind.log" 2>&1 \
+        || { echo "$kind failed, see $WORK/$kind.log"; return 1; }
+    sips -g pixelWidth -g pixelHeight "$dir"/*.png | awk '/png/ { f=$1 } /Width/ { w=$2 } /Height/ { print f, w "x" $2 }'
+}
+
+# Each device runs in its own shell, so its trap deletes only its own simulator.
+pids=()
+for kind in "$@"; do ( shoot "$kind" ) & pids+=($!); done
+rc=0
+for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
+exit $rc
