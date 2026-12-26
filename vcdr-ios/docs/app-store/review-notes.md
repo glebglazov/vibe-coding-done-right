@@ -20,7 +20,7 @@ How to test:
 Why the keyboard asks for Full Access: the keyboard does not record. It sends start
 and stop commands to the VCDR app through the App Group, and the app records. iOS opens
 the App Group to a keyboard only with Full Access. Without Full Access, the keyboard
-types with its letter keys and shows how to turn Full Access on.
+types with its letter keys and says to open the VCDR app, which explains Full Access.
 
 Why the app uses background audio: the user can keep the microphone session ready
 after a dictation, so the next start from the keyboard records at once, without a
