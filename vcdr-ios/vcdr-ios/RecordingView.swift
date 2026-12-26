@@ -5,6 +5,8 @@ import UIKit
 struct RecordingView: View {
     @Bindable var coordinator: RecordingFlowCoordinator
     let conversationReprocessor: any ConversationReprocessor
+    @Bindable var keyboardSetup: KeyboardSetup
+    @AppStorage("appearance") private var appearance: Appearance = .system
     @Environment(\.colorScheme) private var colorScheme
     private var theme: Theme { Theme.current(for: colorScheme) }
     @State private var showCopiedConfirmation = false
@@ -31,6 +33,7 @@ struct RecordingView: View {
     /// STOP sits this far above the bottom safe area in every run, keyboard
     /// start or app start, clear of the bottom-edge swipe hint.
     private static let stopDockBottomPadding: CGFloat = 112
+    private static let setupCardPadding: CGFloat = 24
     private static let discardNoteBottomPadding: CGFloat = 24
     private static let discardNoteHorizontalPadding: CGFloat = 24
     /// Mode and style while they are locked: visible, but plainly not live.
@@ -78,6 +81,10 @@ struct RecordingView: View {
                 recordingStart = nil
             }
         }
+        .sheet(isPresented: $keyboardSetup.isSheetPresented, onDismiss: keyboardSetup.finishIfReady) {
+            KeyboardSetupView(setup: keyboardSetup)
+                .preferredColorScheme(appearance.colorScheme)
+        }
         // Propagate theme to child views (WaveformView) via environment
         .environment(\.theme, theme)
         // The host app's keyboard is still up as VCDR opens from it. This page
@@ -120,7 +127,8 @@ struct RecordingView: View {
                 history: coordinator.history,
                 historySync: coordinator.historySync,
                 substitutionStore: coordinator.substitutionStore,
-                substitutionSync: coordinator.substitutionSync
+                substitutionSync: coordinator.substitutionSync,
+                keyboardSetup: keyboardSetup
             )
         }
     }
@@ -593,7 +601,22 @@ struct RecordingView: View {
 
     @ViewBuilder
     private var bottomArea: some View {
-        EmptyView()
+        if isAtRest, keyboardSetup.showsCard, let access = keyboardSetup.access {
+            KeyboardSetupCard(
+                access: access,
+                onOpen: keyboardSetup.openFromCard,
+                onClose: keyboardSetup.closeCard
+            )
+            .padding(Self.setupCardPadding)
+        }
+    }
+
+    /// Only the pages that wait for RECORD have room for the setup card.
+    private var isAtRest: Bool {
+        switch coordinator.state {
+        case .idle, .initializing, .ready: true
+        default: false
+        }
     }
 
     // MARK: - Reusable Components

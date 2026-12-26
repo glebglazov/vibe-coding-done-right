@@ -11,9 +11,11 @@ with a downloaded speech model. No account is needed.
 How to test:
 
 1. Open VCDR and let it download a speech model (Settings › Transcription).
-2. Start a recording, say a sentence, and stop it. The text appears.
-3. Add the keyboard: Settings › General › Keyboard › Keyboards › Add New Keyboard › VCDR.
-4. In any app with a text field, switch to the VCDR keyboard and tap Start.
+2. The first launch explains the keyboard and Full Access. "Not now" closes it: the
+   setup is optional, and Settings › Keyboard Setup opens it again.
+3. Start a recording, say a sentence, and stop it. The text appears.
+4. Turn on the keyboard and Full Access: iOS Settings › Apps › VCDR › Keyboards.
+5. In any app with a text field, switch to the VCDR keyboard and tap Start.
 
 Why the keyboard asks for Full Access: the keyboard does not record. It sends start
 and stop commands to the VCDR app through the App Group, and the app records. iOS opens

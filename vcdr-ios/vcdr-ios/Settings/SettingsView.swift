@@ -7,6 +7,7 @@ struct SettingsView: View {
     let coordinator: RecordingFlowCoordinator
     let substitutionStore: any SubstitutionStore
     let substitutionSync: SyncReconciler?
+    let keyboardSetup: KeyboardSetup
     @Environment(\.dismiss) private var dismiss
     @State private var diagnosticsUnlock = DiagnosticsUnlock()
     @State private var showClearLogsConfirmation = false
@@ -192,6 +193,11 @@ struct SettingsView: View {
 
     private var keyboardSection: some View {
         Section {
+            NavigationLink("Keyboard Setup") {
+                KeyboardSetupView(setup: keyboardSetup)
+                    .onAppear(perform: keyboardSetup.pageAppeared)
+                    .onDisappear(perform: keyboardSetup.pageDisappeared)
+            }
             Toggle("Haptic Feedback", isOn: $keyboardHapticsEnabled)
         } header: {
             Text("Keyboard")

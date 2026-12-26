@@ -14,6 +14,7 @@ struct RecordingTopBar: View {
     let historySync: SyncReconciler?
     let substitutionStore: any SubstitutionStore
     let substitutionSync: SyncReconciler?
+    let keyboardSetup: KeyboardSetup
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appearance") private var appearance: Appearance = .system
     @State private var showSettings = false
@@ -95,7 +96,8 @@ struct RecordingTopBar: View {
             SettingsView(
                 coordinator: coordinator,
                 substitutionStore: substitutionStore,
-                substitutionSync: substitutionSync
+                substitutionSync: substitutionSync,
+                keyboardSetup: keyboardSetup
             )
                 .preferredColorScheme(appearance.colorScheme)
                 .onAppear {

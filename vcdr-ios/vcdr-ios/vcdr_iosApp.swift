@@ -9,11 +9,14 @@ struct VCDRiOSApp: App {
 
     private var coordinator: RecordingFlowCoordinator { appDelegate.dependencies.coordinator }
 
+    private var keyboardSetup: KeyboardSetup { appDelegate.dependencies.keyboardSetup }
+
     var body: some Scene {
         WindowGroup {
             RecordingView(
                 coordinator: coordinator,
-                conversationReprocessor: appDelegate.dependencies.conversationReprocessor
+                conversationReprocessor: appDelegate.dependencies.conversationReprocessor,
+                keyboardSetup: keyboardSetup
             )
                 .preferredColorScheme(appearance.colorScheme)
                 .task {
@@ -30,6 +33,7 @@ struct VCDRiOSApp: App {
                         // cold audio engine during shell rendering. Automatic
                         // startup, when configured, happens after model-ready.
                         Task { await coordinator.handleForegroundActivation() }
+                        keyboardSetup.appBecameActive(isRunActive: coordinator.activeRun != nil)
                     case .background:
                         Logger.app.info("Scene entering background — isHot=\(coordinator.isHotSessionActive), isRecording=\(coordinator.isRecording)")
                         LogBuffer.shared.flushPendingWrites()
@@ -37,6 +41,7 @@ struct VCDRiOSApp: App {
                         // still executing at this transition, so a warm session
                         // can put its card back on the way out.
                         coordinator.handleBackgroundTransition()
+                        keyboardSetup.appEnteredBackground()
                         // Intentionally NOT tearing down the hot session:
                         // UIBackgroundModes=audio keeps the engine alive, so
                         // the keyboard extension can drive recording via the
@@ -51,6 +56,7 @@ struct VCDRiOSApp: App {
                 .onOpenURL { url in
                     switch KeyboardDeepLink(url: url) {
                     case .record(let command):
+                        keyboardSetup.keyboardStartedRun()
                         // Begins the run synchronously so the first rendered frame
                         // shows Arming — no flash of the previous state.
                         if coordinator.handleRecordDeepLink(command) {
