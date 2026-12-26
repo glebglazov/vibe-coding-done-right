@@ -168,7 +168,7 @@ class KeyboardViewController: KeyboardInputViewController {
     /// means the host gave no text.
     private func insert(_ text: String, of run: RunID, stopTapDocument: UUID?) {
         let before = textDocumentProxy.documentContextBeforeInput
-        let document = textDocumentProxy.documentIdentifier
+        let document = documentID
         textDocumentProxy.insertText(text)
         let after = textDocumentProxy.documentContextBeforeInput
         let sameField = stopTapDocument.map { $0 == document ? "true" : "false" } ?? "n/a"
@@ -192,10 +192,19 @@ class KeyboardViewController: KeyboardInputViewController {
         show(wire.didInsert(for: run))
     }
 
+    /// The text field the keyboard is connected to. UIKit declares the
+    /// identifier as never nil, but returns nil while no field is connected, such
+    /// as when the keyboard appears or goes away, and Swift's own getter then
+    /// crashes the keyboard. Asking for the object keeps the nil.
+    private var documentID: UUID? {
+        let getter = #selector(getter: UITextDocumentProxy.documentIdentifier)
+        return textDocumentProxy.perform(getter)?.takeUnretainedValue() as? UUID
+    }
+
     /// The controller, the text field it is connected to, and whether its
     /// view is on screen.
     private func insertTargetDescription() -> String {
-        "instance=\(instance) document=\(textDocumentProxy.documentIdentifier.uuidString.prefix(8)) "
+        "instance=\(instance) document=\(documentID?.uuidString.prefix(8) ?? "none") "
             + "onWindow=\(view.window != nil) hasText=\(textDocumentProxy.hasText)"
     }
 
@@ -248,7 +257,7 @@ class KeyboardViewController: KeyboardInputViewController {
     func stopAndWaitForResult() {
         guard case .recording(let run) = wire.shown else { return }
         model.dictationState = .transcribing
-        let stopTapDocument = textDocumentProxy.documentIdentifier
+        let stopTapDocument = documentID
         Logger.keyboard.info("Stop tap: \(insertTargetDescription())")
 
         let command: CommandID
