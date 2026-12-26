@@ -28,6 +28,10 @@ final class AppStoreScreenshots: XCTestCase {
 
     @MainActor
     func testAppScreens() throws {
+        // Without Full Access, the keyboard setup covers the main screen.
+        allowFullAccess()
+        // From the Home Screen, so that the status bar has no link back to Settings.
+        XCUIDevice.shared.press(.home)
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.staticTexts["READY"].waitForExistence(timeout: Self.launchTimeout))

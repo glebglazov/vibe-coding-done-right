@@ -13,6 +13,7 @@ final class AppDependencies {
     let hostReturn: HostReturn
     let recordingStore: FileRecordingStore
     let recordingPlayer: RecordingPlayer
+    let keyboardSetup = KeyboardSetup(reader: SystemKeyboardAccessReader())
     private let remote: IntentRecordingRemote
 
     init() {
