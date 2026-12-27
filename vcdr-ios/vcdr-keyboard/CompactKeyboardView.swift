@@ -56,8 +56,12 @@ struct CompactKeyboardView: View {
                 controller?.expandKeyboard()
             }
         }
+        .frame(height: Self.pillHeight)
         .padding(.horizontal, Self.horizontalPadding)
         .padding(.top, Self.topPadding)
+        // Makes the view itself ask for `intrinsicHeight`, so the row keeps its
+        // height when iOS sizes the keyboard without the height constraint.
+        .padding(.bottom, Self.bottomPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
