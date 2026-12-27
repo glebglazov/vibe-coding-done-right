@@ -261,6 +261,30 @@ struct CaptureSessionPreviewTests {
         #expect(env.history.conversations.count == 1)
     }
 
+    @Test("Stop Recording finishes the capture, and a late second stop starts nothing")
+    @MainActor
+    func stopRecordingNeverStartsACapture() async {
+        let env = CaptureSessionTestEnvironment(
+            mockProvider: MockTranscriptionProvider(result: "Hello menu")
+        )
+        defer { env.cleanup() }
+
+        env.session.toggle()
+        #expect(await env.waitForPhase { $0 == .recording })
+        try? await Task.sleep(for: Self.testRecordingDuration)
+        env.session.stopRecordingAndTranscribe()
+
+        #expect(await env.waitForPhase { $0 == .idle })
+        let outcome = await env.session.waitForNextIdle(timeout: .seconds(2))
+        #expect(outcome?.kind == .executed)
+        #expect(env.history.conversations.count == 1)
+
+        env.session.stopRecordingAndTranscribe()
+        try? await Task.sleep(for: Self.testRecordingDuration)
+        #expect(env.session.status.phase == .idle)
+        #expect(env.history.conversations.count == 1)
+    }
+
     @Test("Destination override during recording skips preview even when mode.showPreview is true")
     @MainActor
     func destinationOverrideSkipsPreview() async {

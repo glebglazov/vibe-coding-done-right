@@ -85,7 +85,9 @@ extension CaptureSession {
         }
     }
 
-    /// Stops the active recording and kicks off transcription.
+    /// Stops the active recording and kicks off transcription. Unlike
+    /// `toggle()`, it never starts a recording, so a "Stop Recording" click that
+    /// arrives after the recording ended does nothing.
     func stopRecordingAndTranscribe() {
         guard case .recording(let run) = state else {
             if !isTransientRecordingPhase() {

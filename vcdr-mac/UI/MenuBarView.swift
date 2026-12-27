@@ -10,11 +10,21 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            HStack {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 8, height: 8)
-                Text(statusText)
+            // The model can still be preparing while a recording runs, and its
+            // line then stays above the button.
+            if !isRecording || !dependencies.isTranscriptionReady {
+                HStack {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 8, height: 8)
+                    Text(statusText)
+                }
+            }
+
+            if isRecording {
+                Button("Stop Recording") {
+                    dependencies.session.stopRecordingAndTranscribe()
+                }
             }
 
             if case .failed = dependencies.readiness {
@@ -88,6 +98,10 @@ struct MenuBarView: View {
             }
             .keyboardShortcut("q")
         }
+    }
+
+    private var isRecording: Bool {
+        dependencies.session.status.phase == .recording
     }
 
     private var statusText: String {
