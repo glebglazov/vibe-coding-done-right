@@ -14,8 +14,9 @@ import OSLog
 /// Design invariants:
 ///
 /// - Callers observe exactly one property: `status: Status`. Everything else is private.
-/// - The only four entry points are `toggle()`, `cancel()`,
-///   `suspendForModeSwitcher()`, and the DEBUG-only `waitForNextIdle(timeout:)`.
+/// - The only five entry points are `toggle()`, `stopRecordingAndTranscribe()`,
+///   `cancel()`, `suspendForModeSwitcher()`, and the DEBUG-only
+///   `waitForNextIdle(timeout:)`.
 /// - Both the initial AI call and the user-triggered retry route through `runProcessingPipeline`
 ///   and thence through `AIProcessingPort`. They cannot drift.
 /// - Preview skipping is expressed by one named predicate, `shouldSkipPreview(result:mode:)`,
