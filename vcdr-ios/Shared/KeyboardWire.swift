@@ -92,7 +92,9 @@ nonisolated struct KeyboardCommand: Codable, Equatable, Sendable {
 /// A Deep-Link Fallback URL. It carries the command it stands in for, so the
 /// app takes a command only once, by whichever path arrives first.
 nonisolated enum KeyboardDeepLink: Equatable, Sendable {
-    case record(CommandID)
+    /// `host` is the Host App to return to, or nil when the keyboard could
+    /// not name it.
+    case record(CommandID, host: HostBundleID?)
     case stop(CommandID, run: RunID)
     /// Opens the app on the Processing Failure reason. A route only.
     case failure
@@ -100,19 +102,23 @@ nonisolated enum KeyboardDeepLink: Equatable, Sendable {
     private static let scheme = "vcdr-ios"
     private static let commandItem = "cmd"
     private static let runItem = "run"
+    private static let hostItem = "host"
 
     /// Nil for a URL that is not a complete VCDR deep link.
     init?(url: URL) {
         guard url.scheme == Self.scheme,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return nil }
+        func value(_ name: String) -> String? {
+            components.queryItems?.first { $0.name == name }?.value
+        }
         func uuid(_ name: String) -> UUID? {
-            components.queryItems?.first { $0.name == name }?.value.flatMap(UUID.init(uuidString:))
+            value(name).flatMap(UUID.init(uuidString:))
         }
         switch url.host {
         case "record":
             guard let command = uuid(Self.commandItem) else { return nil }
-            self = .record(CommandID(raw: command))
+            self = .record(CommandID(raw: command), host: value(Self.hostItem).flatMap(HostBundleID.init))
         case "stop":
             guard let command = uuid(Self.commandItem), let run = uuid(Self.runItem) else { return nil }
             self = .stop(CommandID(raw: command), run: RunID(raw: run))
@@ -123,14 +129,15 @@ nonisolated enum KeyboardDeepLink: Equatable, Sendable {
         }
     }
 
-    /// Nil only if Foundation refuses a scheme, host and UUID query values.
+    /// Nil only if Foundation refuses a scheme, host and query values.
     var url: URL? {
         var components = URLComponents()
         components.scheme = Self.scheme
         switch self {
-        case .record(let command):
+        case .record(let command, let host):
             components.host = "record"
             components.queryItems = [URLQueryItem(name: Self.commandItem, value: command.raw.uuidString)]
+                + (host.map { [URLQueryItem(name: Self.hostItem, value: $0.rawValue)] } ?? [])
         case .stop(let command, let run):
             components.host = "stop"
             components.queryItems = [

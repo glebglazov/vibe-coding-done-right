@@ -22,9 +22,3 @@ nonisolated struct HostBundleID: Hashable, Sendable, CustomStringConvertible {
         return host == app || host.hasPrefix(app + ".")
     }
 }
-
-/// One sighting of the host app, stamped with when VCDR saw it.
-nonisolated struct HostObservation: Equatable, Sendable {
-    let host: HostBundleID
-    let observedAt: Date
-}

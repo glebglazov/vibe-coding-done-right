@@ -86,10 +86,11 @@ nonisolated struct KeyboardChannel: KeyboardChannelProtocol, @unchecked Sendable
     // MARK: - Keyboard side
 
     /// Sends start as a Darwin command while the Heartbeat is fresh, or
-    /// returns the record deep link that carries the same command.
+    /// returns the record deep link that carries the same command. The
+    /// keyboard adds the Host App before it opens the link.
     func startRecording(now: Date = Date()) -> Action {
         let id = CommandID()
-        guard isAppLikelyAlive(now: now) else { return .openURL(.record(id)) }
+        guard isAppLikelyAlive(now: now) else { return .openURL(.record(id, host: nil)) }
         append(KeyboardCommand(id: id, kind: .start, sentAt: now))
         return .commandSent(id)
     }

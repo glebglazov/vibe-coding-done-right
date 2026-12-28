@@ -15,24 +15,24 @@ final class HostReturn {
     /// Diagnostics switch: off keeps the user in VCDR after a keyboard start.
     static let enabledKey = "hostReturnEnabled"
 
-    @ObservationIgnored private let source: any HostAppSource
+    @ObservationIgnored private let ownBundleID: String
     @ObservationIgnored private let runProgress: @MainActor () -> HostReturnRunProgress
-    @ObservationIgnored private let openApp: @MainActor (HostBundleID) -> Bool
+    @ObservationIgnored private let openURL: @MainActor (URL) async -> Bool
     @ObservationIgnored private let isEnabled: () -> Bool
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var attempt: Task<Void, Never>?
     private var deadlinePassed = false
 
     init(
-        source: any HostAppSource,
+        ownBundleID: String,
         runProgress: @escaping @MainActor () -> HostReturnRunProgress,
-        openApp: @escaping @MainActor (HostBundleID) -> Bool,
+        openURL: @escaping @MainActor (URL) async -> Bool,
         isEnabled: @escaping () -> Bool = { UserDefaults.standard.object(forKey: HostReturn.enabledKey) as? Bool ?? true },
         now: @escaping () -> Date = Date.init
     ) {
-        self.source = source
+        self.ownBundleID = ownBundleID
         self.runProgress = runProgress
-        self.openApp = openApp
+        self.openURL = openURL
         self.isEnabled = isEnabled
         self.now = now
     }
@@ -43,7 +43,7 @@ final class HostReturn {
 
     /// Call when the `record` deep link arrives, after the coordinator has
     /// marked the run Arming. A repeated link joins the attempt in flight.
-    func recordDeepLinkArrived() {
+    func recordDeepLinkArrived(from host: HostBundleID?) {
         guard isEnabled() else {
             Logger.app.notice("Host Return: off in Diagnostics Settings")
             return
@@ -53,14 +53,22 @@ final class HostReturn {
             return
         }
         let arrivedAt = now()
+        guard let host, !host.belongs(toApp: ownBundleID) else {
+            log(.hostUnknown, host: host, since: arrivedAt)
+            return
+        }
+        guard let url = HostReturnURLs.url(for: host) else {
+            log(.noURL, host: host, since: arrivedAt)
+            return
+        }
         deadlinePassed = false
         attempt = Task { [weak self] in
-            await self?.run(arrivedAt: arrivedAt)
+            await self?.goBack(to: host, by: url, arrivedAt: arrivedAt)
             self?.attempt = nil
         }
     }
 
-    private func run(arrivedAt: Date) async {
+    private func goBack(to host: HostBundleID, by url: URL, arrivedAt: Date) async {
         let deadline = Task { [weak self] in
             guard (try? await Task.sleep(for: HostReturnDecision.deadline)) != nil else { return }
             self?.deadlinePassed = true
@@ -68,24 +76,25 @@ final class HostReturn {
         defer { deadline.cancel() }
 
         let inputs = Observations { @MainActor [self] in
-            HostReturnInputs(source: source.state, run: runProgress(), deadlinePassed: deadlinePassed)
+            HostReturnInputs(run: runProgress(), deadlinePassed: deadlinePassed)
         }
         for await current in inputs {
-            let outcome: HostReturnOutcome
-            switch HostReturnDecision.step(for: current, arrivedAt: arrivedAt) {
+            switch HostReturnDecision.step(for: current) {
             case .wait:
                 continue
-            case .stay(let stayed):
-                outcome = stayed
-            case .open(let host):
-                outcome = openApp(host) ? .returned : .openFailed
+            case .stay(let outcome):
+                log(outcome, host: host, since: arrivedAt)
+            case .open:
+                log(await openURL(url) ? .returned : .openFailed, host: host, since: arrivedAt)
             }
-            let host = HostReturnDecision.freshHost(in: current.source, arrivedAt: arrivedAt)
-            let waitedMs = Int(now().timeIntervalSince(arrivedAt) * Self.millisecondsPerSecond)
-            Logger.app.notice(
-                "Host Return host=\(host?.rawValue ?? "none") outcome=\(outcome.rawValue) runPhase=\(current.run.rawValue) waitedMs=\(waitedMs)"
-            )
             return
         }
+    }
+
+    private func log(_ outcome: HostReturnOutcome, host: HostBundleID?, since arrivedAt: Date) {
+        let waitedMs = Int(now().timeIntervalSince(arrivedAt) * Self.millisecondsPerSecond)
+        Logger.app.notice(
+            "Host Return host=\(host?.rawValue ?? "none") outcome=\(outcome.rawValue) waitedMs=\(waitedMs)"
+        )
     }
 }

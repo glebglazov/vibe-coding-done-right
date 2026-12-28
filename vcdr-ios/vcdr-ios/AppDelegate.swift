@@ -15,7 +15,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        dependencies.hostAppSource.start()
         if let url = launchOptions?[.url] as? URL,
            case .record? = KeyboardDeepLink(url: url) {
             dependencies.coordinator.prepareForDeepLinkRecording()
