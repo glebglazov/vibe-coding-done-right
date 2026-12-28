@@ -29,8 +29,9 @@ stops. The user turns it on in Settings › Mic Session › Keep Mic Warm For. W
 session is ready, a Live Activity shows it, and iOS shows its microphone indicator.
 
 When the session is not ready, a start from the keyboard opens the VCDR app, which is
-the keyboard's own containing app. After the recording starts, VCDR brings back the
-app the user typed in.
+the keyboard's own containing app. After the recording starts, VCDR opens the URL
+of the app the user typed in, when that app has one. In other apps, the user swipes
+back, and VCDR shows how.
 
 AI text processing is optional and off by default. It needs the user's own API key
 for Anthropic, OpenAI, Google Gemini or OpenRouter, and the user's permission on the
@@ -43,6 +44,6 @@ Privacy policy: https://vcdr.glebglazov.me/privacy.html
 
 - Background audio (2.5.4): the guideline names audio playback. Our use is recording
   that the user starts, with the system indicator and a Live Activity on screen.
-- Host Return (2.5.1) uses private API to bring the host app back. See
-  [ADR-0009](../adr/0009-host-return-opens-the-host-app-by-bundle-id.md) for the
-  accepted risk and what changes if App Review rejects it.
+- Private API (2.5.1): App Review rejected `LSApplicationWorkspace`, and VCDR's own
+  code has no private API now. KeyboardKit still has private names in its binary. See
+  [ADR-0012](../adr/0012-host-return-opens-a-url-that-the-keyboard-names.md).

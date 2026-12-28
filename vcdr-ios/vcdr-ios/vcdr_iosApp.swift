@@ -55,12 +55,12 @@ struct VCDRiOSApp: App {
                 }
                 .onOpenURL { url in
                     switch KeyboardDeepLink(url: url) {
-                    case .record(let command):
+                    case .record(let command, let host):
                         keyboardSetup.keyboardStartedRun()
                         // Begins the run synchronously so the first rendered frame
                         // shows Arming — no flash of the previous state.
                         if coordinator.handleRecordDeepLink(command) {
-                            appDelegate.dependencies.hostReturn.recordDeepLinkArrived()
+                            appDelegate.dependencies.hostReturn.recordDeepLinkArrived(from: host)
                         }
                     case .stop(let command, let run):
                         Task { await coordinator.handleStopDeepLink(command, run: run) }

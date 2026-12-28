@@ -5,62 +5,61 @@ import Testing
 
 @MainActor
 @Observable
-private final class FakeHostAppSource: HostAppSource {
-    var state: HostAppSourceState = .observing(latest: nil)
-    func start() {}
-}
-
-@MainActor
-@Observable
 private final class FakeRun {
     var progress: HostReturnRunProgress = .arming
 }
 
 @MainActor
 struct HostReturnTests {
-    private static let muxify = HostBundleID("dev.muxify.app")!
+    private static let ownBundleID = "glebglazov.vcdr-ios"
+    private static let notes = HostBundleID("com.apple.mobilenotes")!
 
-    @Test("a keyboard start opens Muxify by bundle ID once audio flows", .timeLimit(.minutes(1)))
-    func returnsToMuxifyOnceCapturing() async {
-        let source = FakeHostAppSource()
+    @Test("a keyboard start opens the Host App's URL once audio flows", .timeLimit(.minutes(1)))
+    func returnsOnceCapturing() async {
         let run = FakeRun()
-        let (opened, openedSink) = AsyncStream.makeStream(of: HostBundleID.self)
+        let (opened, openedSink) = AsyncStream.makeStream(of: URL.self)
         let hostReturn = HostReturn(
-            source: source,
+            ownBundleID: Self.ownBundleID,
             runProgress: { run.progress },
-            openApp: { host in
-                openedSink.yield(host)
+            openURL: { url in
+                openedSink.yield(url)
                 return true
             },
             isEnabled: { true }
         )
 
-        hostReturn.recordDeepLinkArrived()
-        source.state = .observing(latest: HostObservation(host: Self.muxify, observedAt: Date()))
+        hostReturn.recordDeepLinkArrived(from: Self.notes)
         run.progress = .capturing
 
-        var hosts = opened.makeAsyncIterator()
-        #expect(await hosts.next() == Self.muxify)
+        var urls = opened.makeAsyncIterator()
+        #expect(await urls.next() == URL(string: "mobilenotes://"))
     }
 
-    @Test("with the Diagnostics switch off, a keyboard start stays in VCDR", .timeLimit(.minutes(1)))
+    @Test("with no way back, a keyboard start stays in VCDR", arguments: [
+        nil, HostBundleID("com.example.unknown"), HostBundleID("glebglazov.vcdr-ios")
+    ])
+    func staysWithoutAWayBack(host: HostBundleID?) async throws {
+        #expect(try await openedURLs(from: host, isEnabled: true).isEmpty)
+    }
+
+    @Test("with the Diagnostics switch off, a keyboard start stays in VCDR")
     func switchOffStays() async throws {
-        let source = FakeHostAppSource()
-        source.state = .observing(latest: HostObservation(host: Self.muxify, observedAt: Date()))
-        var openedHosts: [HostBundleID] = []
+        #expect(try await openedURLs(from: Self.notes, isEnabled: false).isEmpty)
+    }
+
+    private func openedURLs(from host: HostBundleID?, isEnabled: Bool) async throws -> [URL] {
+        var opened: [URL] = []
         let hostReturn = HostReturn(
-            source: source,
+            ownBundleID: Self.ownBundleID,
             runProgress: { .capturing },
-            openApp: { host in
-                openedHosts.append(host)
+            openURL: { url in
+                opened.append(url)
                 return true
             },
-            isEnabled: { false }
+            isEnabled: { isEnabled }
         )
-
-        hostReturn.recordDeepLinkArrived()
+        hostReturn.recordDeepLinkArrived(from: host)
         try await Task.sleep(for: .milliseconds(100))
-
-        #expect(openedHosts.isEmpty)
+        return opened
     }
 }

@@ -23,6 +23,13 @@ class KeyboardViewController: KeyboardInputViewController {
     /// keyboard state mean several things before.
     lazy var reachability = KeyboardReachabilityMonitor(channel: keyboardChannel)
 
+    private lazy var hostAppLookup = HostAppLookup { [weak self] timeout in
+        try await self?.resolveHostApplicationBundleId(timeout: timeout)
+    }
+    /// The record deep link that waits for the Host App's name. A second tap
+    /// in that time opens nothing more.
+    private var pendingRecordLink: Task<Void, Never>?
+
     /// Owns the Compact/Full display mode: persistence, the KeyboardKit
     /// collapse flag, and the Compact height constraint.
     private var displayModeManager: KeyboardDisplayModeManager?
@@ -108,6 +115,7 @@ class KeyboardViewController: KeyboardInputViewController {
         // The heartbeat has no change notification, so the record control's
         // lit state is polled — but only for as long as the user can see it.
         reachability.start()
+        hostAppLookup.keyboardAppeared()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -380,7 +388,7 @@ class KeyboardViewController: KeyboardInputViewController {
             scheduleStartAckFallback(command)
         case .openURL(let link):
             Logger.keyboard.info("Heartbeat verdict: command=start fresh=false")
-            openDeepLinkFallback(link, reason: "Heartbeat was stale")
+            openRecordDeepLink(link, reason: "Heartbeat was stale")
         }
     }
 
@@ -396,7 +404,7 @@ class KeyboardViewController: KeyboardInputViewController {
             )
             // The Heartbeat lied (the app suspended between our read and the
             // command) or Darwin dropped the post.
-            self.openDeepLinkFallback(.record(command), reason: "Command Acknowledgement timed out")
+            self.openRecordDeepLink(.record(command, host: nil), reason: "Command Acknowledgement timed out")
         }
     }
 
@@ -409,6 +417,16 @@ class KeyboardViewController: KeyboardInputViewController {
                 return
             }
             responder = current.next
+        }
+    }
+
+    /// Adds the Host App to the record link, so VCDR can do a Host Return.
+    private func openRecordDeepLink(_ link: KeyboardDeepLink, reason: String) {
+        guard case .record(let command, _) = link, pendingRecordLink == nil else { return }
+        pendingRecordLink = Task { [weak self, hostAppLookup] in
+            let host = await hostAppLookup.hostAtTap()
+            self?.pendingRecordLink = nil
+            self?.openDeepLinkFallback(.record(command, host: host), reason: reason)
         }
     }
 

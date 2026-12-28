@@ -1,5 +1,7 @@
 # Host Return opens the Host App by its bundle ID
 
+> **Superseded by [ADR-0012](0012-host-return-opens-a-url-that-the-keyboard-names.md):** App Review rejected the private API. VCDR now opens the Host App by a URL from a catalog, in all builds.
+
 After a Deep-Link Fallback start, VCDR does a Host Return: when the Recording Run is Capturing, VCDR brings the Host App to the front by its bundle ID. iOS then resumes the Host App on the screen the user left, because an open by bundle ID is not a navigation. VCDR learns the bundle ID from the private `_UIRemoteKeyboards.currentState.sourceBundleIdentifier` and opens the app with the private `LSApplicationWorkspace openApplicationWithBundleID:`. These are private APIs. VCDR Mobile goes to the App Store with them, as an accepted review risk (see [App Store release](#app-store-release)).
 
 ## Context

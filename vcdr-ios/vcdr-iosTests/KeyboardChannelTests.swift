@@ -9,12 +9,18 @@ struct KeyboardChannelTests {
         let command = CommandID()
         let run = RunID()
 
-        let record = try #require(KeyboardDeepLink.record(command).url)
+        let record = try #require(KeyboardDeepLink.record(command, host: nil).url)
         let stop = try #require(KeyboardDeepLink.stop(command, run: run).url)
         #expect(record.scheme == "vcdr-ios")
         #expect(record.host == "record")
-        #expect(KeyboardDeepLink(url: record) == .record(command))
+        #expect(KeyboardDeepLink(url: record) == .record(command, host: nil))
         #expect(KeyboardDeepLink(url: stop) == .stop(command, run: run))
+    }
+
+    @Test("the record link carries the Host App the keyboard named")
+    func recordLinkCarriesHost() throws {
+        let link = KeyboardDeepLink.record(CommandID(), host: HostBundleID("com.apple.mobilenotes"))
+        #expect(KeyboardDeepLink(url: try #require(link.url)) == link)
     }
 
     @Test("a deep link without its command is not a deep link")

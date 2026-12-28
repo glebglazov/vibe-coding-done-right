@@ -9,7 +9,6 @@ final class AppDependencies {
     let coordinator: RecordingFlowCoordinator
     let conversationReprocessor: any ConversationReprocessor
     let boot: AppBoot
-    let hostAppSource: any HostAppSource
     let hostReturn: HostReturn
     let recordingStore: FileRecordingStore
     let recordingPlayer: RecordingPlayer
@@ -53,11 +52,10 @@ final class AppDependencies {
         )
         boot = AppBoot(steps: .coldLaunch(of: coordinator))
         remote = IntentRecordingRemote(boot: boot, coordinator: coordinator, card: card)
-        hostAppSource = RemoteKeyboardsHostAppSource(ownBundleID: Bundle.main.bundleIdentifier ?? "")
         hostReturn = HostReturn(
-            source: hostAppSource,
+            ownBundleID: Bundle.main.bundleIdentifier ?? "",
             runProgress: { [coordinator] in coordinator.hostReturnRunProgress },
-            openApp: HostAppLauncher.open
+            openURL: { await UIApplication.shared.open($0) }
         )
     }
 
