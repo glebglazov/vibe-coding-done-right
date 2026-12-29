@@ -41,6 +41,13 @@ extension TranscriptionModelFamily {
                 """)
         case .whisper:
             .kinds([.languageHint, .freeTextPrompt, .spellingHints])
+        case .gigaAM:
+            .nothing(because: """
+                GigaAM accepts no settings. It knows Russian and English only, \
+                tells them apart by itself, and takes no text prompt. In \
+                Russian speech it can leave out English words. It does not use \
+                your Dictionary yet.
+                """)
         }
     }
 
@@ -54,7 +61,7 @@ extension TranscriptionModelFamily {
     /// none leaves out every one.
     func spellingHintsLeftOut(typed: String, hints: SpellingHints) -> Int {
         switch self {
-        case .parakeet: hints.spellings.count
+        case .parakeet, .gigaAM: hints.spellings.count
         case .whisper: WhisperPrompt(typed: typed, hints: hints).hintsLeftOut
         }
     }

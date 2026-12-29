@@ -41,7 +41,8 @@ nonisolated enum TranscriptionModelRoot {
     private static func folderNamesReplaced(by model: TranscriptionModel) -> [String] {
         switch model {
         case .parakeetUltra: ["parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v3-coreml"]
-        case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeV3, .whisperLargeV3Turbo: []
+        case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeV3, .whisperLargeV3Turbo,
+             .gigaAMv4: []
         }
     }
 

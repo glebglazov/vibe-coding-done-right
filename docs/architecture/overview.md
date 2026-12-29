@@ -2,7 +2,7 @@
 
 VCDR is a minimal macOS menu bar voice transcription app. Toggle a global hotkey to record, toggle again to transcribe (via the Default Transcription Model), then execute an action (paste or run a bash command).
 
-**Tech stack:** Swift 6 (strict concurrency), SwiftUI, AVFoundation, Carbon `RegisterEventHotKey` for global hotkeys, FluidAudio (Parakeet Ultra CoreML) and WhisperKit (six multilingual Whisper checkpoints, Tiny through Large v3 Turbo, CoreML) for transcription.
+**Tech stack:** Swift 6 (strict concurrency), SwiftUI, AVFoundation, Carbon `RegisterEventHotKey` for global hotkeys, FluidAudio (Parakeet Ultra CoreML), WhisperKit (six multilingual Whisper checkpoints, Tiny through Large v3 Turbo, CoreML) and sherpa-onnx (GigaAM v4, ONNX on the CPU, macOS only) for transcription.
 
 **Target:** macOS 15.0+ (Sequoia), no App Sandbox.
 
@@ -78,7 +78,10 @@ vcdr/
 │   │   # Heartbeat — both products show the same Library, so both read the
 │   │   # same wording
 │   ├── ParakeetProvider.swift            # FluidAudio Parakeet implementation (actor)
-│   └── WhisperProvider.swift             # WhisperKit implementation, one actor per checkpoint
+│   ├── WhisperProvider.swift             # WhisperKit implementation, one actor per checkpoint
+│   ├── GigaAMProvider.swift              # GigaAM v4 through sherpa-onnx (actor, docs/adr/0032)
+│   ├── ModelFileDownload.swift           # Downloads a model published as plain files, each checked by its hash
+│   └── QuietPointSegmenter.swift         # Cuts a long recording at quiet points, for a model with a limited window
 ├── Audio/
 │   ├── AudioRecorder.swift               # Hands out one recording per start, feeds the waveform
 │   ├── MicrophoneCapture.swift           # One recording's AVAudioEngine, bound to the preferred input; never changes the Mac's default input

@@ -16,6 +16,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
     case whisperMedium = "whisper-medium"
     case whisperLargeV3 = "whisper-large-v3"
     case whisperLargeV3Turbo = "whisper-large-v3-turbo"
+    case gigaAMv4 = "gigaam-v4"
 
     /// What Parakeet v3 was stored under, before Parakeet Ultra replaced it.
     /// Kept because an older build's settings, Mode pins and family settings
@@ -39,6 +40,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
         switch self {
         case .parakeetUltra: .parakeet
         case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeV3, .whisperLargeV3Turbo: .whisper
+        case .gigaAMv4: .gigaAM
         }
     }
 
@@ -53,6 +55,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
         case .whisperMedium: "Whisper Medium"
         case .whisperLargeV3: "Whisper Large v3"
         case .whisperLargeV3Turbo: "Whisper Large v3 Turbo"
+        case .gigaAMv4: "GigaAM v4"
         }
     }
 
@@ -66,8 +69,9 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
     /// one moment the number decides anything is before there is anything to
     /// measure. Keyed by the same enum as `displayName` so a new model cannot
     /// arrive without one. The figures are the published file sizes (argmax's
-    /// for the Whispers, FluidInference's for Parakeet), rounded to 0.1 GB:
-    /// finer than that is precision no decision needs.
+    /// for the Whispers, FluidInference's for Parakeet, sherpa-onnx's for
+    /// GigaAM), rounded to 0.1 GB: finer than that is precision no decision
+    /// needs.
     var approximateSizeOnDisk: Int64 {
         switch self {
         case .parakeetUltra: 600_000_000
@@ -77,6 +81,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
         case .whisperMedium: 1_500_000_000
         case .whisperLargeV3: 3_100_000_000
         case .whisperLargeV3Turbo: 600_000_000
+        case .gigaAMv4: 200_000_000
         }
     }
 }
