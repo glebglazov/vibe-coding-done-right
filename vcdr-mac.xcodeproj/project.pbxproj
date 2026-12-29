@@ -10,6 +10,7 @@
 		E5C1B1422F4674F50029DBEB /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E5D6B8502F466D00002066AA /* FluidAudio */; };
 		E5F1A0032F50A00000AA0001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E5F1A0022F50A00000AA0001 /* Sparkle */; };
 		E5C1B1502F4674F50029DBEB /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = E5C1B1522F4674F50029DBEB /* WhisperKit */; };
+		E5A7C0032F60B00000AA0001 /* SherpaOnnx in Frameworks */ = {isa = PBXBuildFile; productRef = E5A7C0022F60B00000AA0001 /* SherpaOnnx */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,6 +72,7 @@
 				E5C1B1422F4674F50029DBEB /* FluidAudio in Frameworks */,
 				E5F1A0032F50A00000AA0001 /* Sparkle in Frameworks */,
 				E5C1B1502F4674F50029DBEB /* WhisperKit in Frameworks */,
+				E5A7C0032F60B00000AA0001 /* SherpaOnnx in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -128,6 +130,7 @@
 			packageProductDependencies = (
 				E5D6B8502F466D00002066AA /* FluidAudio */,
 				E5C1B1522F4674F50029DBEB /* WhisperKit */,
+				E5A7C0022F60B00000AA0001 /* SherpaOnnx */,
 				E5F1A0022F50A00000AA0001 /* Sparkle */,
 			);
 			productName = "vcdr-mac";
@@ -190,6 +193,7 @@
 				E5D6B84F2F466D00002066AA /* XCRemoteSwiftPackageReference "FluidAudio" */,
 				E5F1A0012F50A00000AA0001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				E5C1B1512F4674F50029DBEB /* XCRemoteSwiftPackageReference "WhisperKit" */,
+				E5A7C0012F60B00000AA0001 /* XCLocalSwiftPackageReference "vendor/SherpaOnnx" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E5D6B81B2F466C82002066AA /* Products */;
@@ -526,6 +530,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		E5A7C0012F60B00000AA0001 /* XCLocalSwiftPackageReference "vendor/SherpaOnnx" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = vendor/SherpaOnnx;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		E5C1B1512F4674F50029DBEB /* XCRemoteSwiftPackageReference "WhisperKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -554,6 +565,10 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		E5A7C0022F60B00000AA0001 /* SherpaOnnx */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SherpaOnnx;
+		};
 		E5C1B1522F4674F50029DBEB /* WhisperKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = E5C1B1512F4674F50029DBEB /* XCRemoteSwiftPackageReference "WhisperKit" */;

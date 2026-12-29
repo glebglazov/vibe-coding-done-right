@@ -26,6 +26,10 @@ final class TranscriptionProviderRegistry {
         case .whisperMedium: WhisperProvider(checkpoint: .medium)
         case .whisperLargeV3: WhisperProvider(checkpoint: .largeV3)
         case .whisperLargeV3Turbo: WhisperProvider(checkpoint: .largeV3Turbo)
+        // The Mac's alone (`docs/adr/0032`). Nothing on iOS offers it, so this
+        // answers only a key that came from elsewhere, with the model iOS
+        // starts with.
+        case .gigaAMv4: self.provider(for: .parakeetUltra)
         }
         providers[model] = provider
         return provider

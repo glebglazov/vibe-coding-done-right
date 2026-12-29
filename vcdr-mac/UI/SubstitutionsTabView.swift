@@ -137,7 +137,7 @@ struct SubstitutionDetailView: View {
             } header: {
                 Text("Triggers")
             } footer: {
-                Text(SubstitutionCopy.triggersCaption)
+                Text(SubstitutionCopy.triggersCaption(offeredModels: TranscriptionProviderRegistry.offeredModels))
             }
 
             Section {

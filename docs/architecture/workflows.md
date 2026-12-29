@@ -26,7 +26,11 @@
    `WhisperCheckpoint` naming the variant argmax publishes, and the registry
    offers it and hands it a `WhisperProvider` of its own. Only a multilingual
    checkpoint may join — the English-only ones take no Language Hint, and a
-   family whose members disagree about a setting is not one family
+   family whose members disagree about a setting is not one family.
+   A model that no SDK downloads for the app uses `ModelFileDownload`, with
+   the size and hash of each file. A model only one platform can run still
+   needs its case in the other platform's registry, which answers it with
+   Parakeet and leaves it out of `offeredModels`, as iOS does for GigaAM
 4. Answer the Library's four questions in the provider: `installedDirectory`,
    `isInstalled`, `downloadProgress` (nil when the backend reports none) and
    `isInstallableOnThisDevice()`

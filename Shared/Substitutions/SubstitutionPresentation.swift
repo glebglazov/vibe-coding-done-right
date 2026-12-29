@@ -15,10 +15,13 @@ enum SubstitutionCopy {
 
     /// When an entry needs Triggers, and how they match. It names each model
     /// that ignores Spelling Hints, because there a Trigger is the only fix a
-    /// mode without AI has.
-    static var triggersCaption: String {
+    /// mode without AI has. `offeredModels` is what this app offers: a model
+    /// only the other app has is not named here.
+    static func triggersCaption(offeredModels: [TranscriptionModel]) -> String {
         let rules = "Triggers are optional. Add one only when the transcript keeps writing this word wrong. Type the wrong text that it writes. The app then replaces that text with the Spelling, exactly, before any other processing. Matching is case-insensitive and whole-word. When two Triggers overlap, the longest one wins."
-        let hintless = TranscriptionModelFamily.allCases.filter { !$0.takesSpellingHints }
+        let hintless = TranscriptionModelFamily.allCases.filter { family in
+            !family.takesSpellingHints && offeredModels.contains { $0.family == family }
+        }
         guard !hintless.isEmpty else { return rules }
         let names = ListFormatter.localizedString(byJoining: hintless.map(\.displayName))
         let verb = hintless.count == 1 ? "does" : "do"
