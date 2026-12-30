@@ -1,7 +1,11 @@
 import CryptoKit
 import Foundation
 import Testing
+#if os(macOS)
 @testable import vcdr_mac
+#elseif os(iOS)
+@testable import vcdr_ios
+#endif
 
 /// Downloads from a folder on this disk, which `URLSession` reads the same way
 /// it reads a server.
