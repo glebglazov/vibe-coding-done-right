@@ -17,6 +17,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
     case whisperLargeV3 = "whisper-large-v3"
     case whisperLargeV3Turbo = "whisper-large-v3-turbo"
     case gigaAMv4 = "gigaam-v4"
+    case tinyASR = "tinyasr-en-ru-uk"
 
     /// What Parakeet v3 was stored under, before Parakeet Ultra replaced it.
     /// Kept because an older build's settings, Mode pins and family settings
@@ -41,6 +42,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
         case .parakeetUltra: .parakeet
         case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeV3, .whisperLargeV3Turbo: .whisper
         case .gigaAMv4: .gigaAM
+        case .tinyASR: .tinyASR
         }
     }
 
@@ -56,6 +58,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
         case .whisperLargeV3: "Whisper Large v3"
         case .whisperLargeV3Turbo: "Whisper Large v3 Turbo"
         case .gigaAMv4: "GigaAM v4"
+        case .tinyASR: "TinyASR"
         }
     }
 
@@ -70,8 +73,9 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
     /// measure. Keyed by the same enum as `displayName` so a new model cannot
     /// arrive without one. The figures are the published file sizes (argmax's
     /// for the Whispers, FluidInference's for Parakeet, sherpa-onnx's for
-    /// GigaAM), rounded to 0.1 GB: finer than that is precision no decision
-    /// needs.
+    /// GigaAM, Telegram's for TinyASR), rounded to 0.1 GB: finer than that is
+    /// precision no decision needs. TinyASR is smaller than that step, so it is
+    /// rounded to 1 MB.
     var approximateSizeOnDisk: Int64 {
         switch self {
         case .parakeetUltra: 600_000_000
@@ -82,6 +86,7 @@ nonisolated enum TranscriptionModel: String, Codable, Sendable, CaseIterable {
         case .whisperLargeV3: 3_100_000_000
         case .whisperLargeV3Turbo: 600_000_000
         case .gigaAMv4: 200_000_000
+        case .tinyASR: 39_000_000
         }
     }
 }

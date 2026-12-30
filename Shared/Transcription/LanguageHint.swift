@@ -4,7 +4,7 @@ import Foundation
 /// accepts one. A decoder input rather than a preference: a hint that does not
 /// match the speech makes Whisper translate into the hinted language instead of
 /// transcribing it, fluently and with no error, which is why `detect` is a real
-/// value meaning "send nothing" and why nothing in the app ever derives a hint
+/// value meaning "nobody chose one" and why nothing in the app ever derives a hint
 /// from the locale, the keyboard layout or a previous run (`docs/adr/0019`).
 ///
 /// The languages are written out rather than read from a backend's own table:
@@ -12,7 +12,8 @@ import Foundation
 /// which may import a transcription SDK. Each raw value is the code the model
 /// is sent, so it outlives any rename of the case.
 enum LanguageHint: String, Codable, Sendable, CaseIterable {
-    /// Send no language, and let the model decide from the audio.
+    /// Nobody chose a language, so it is decided from this recording's audio: by
+    /// Whisper itself, which is sent none, or by TinyASR's language detector.
     case detect
     case english = "en"
     case russian = "ru"

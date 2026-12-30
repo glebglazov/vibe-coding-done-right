@@ -16,7 +16,7 @@ final class TranscriptionProviderRegistry {
     /// the order someone hunting for one their Mac keeps up with reads in.
     /// GigaAM is the Mac's alone (`docs/adr/0032`).
     static let offeredModels: [TranscriptionModel] =
-        [.parakeetUltra, .gigaAMv4] + WhisperCheckpoint.allCases.map(\.model)
+        [.parakeetUltra, .tinyASR, .gigaAMv4] + WhisperCheckpoint.allCases.map(\.model)
 
     private var providers: [TranscriptionModel: any TranscriptionProvider] = [:]
 
@@ -30,6 +30,7 @@ final class TranscriptionProviderRegistry {
         let provider: any TranscriptionProvider = switch model {
         case .parakeetUltra: ParakeetProvider(preparationQueue: preparationQueue)
         case .gigaAMv4: GigaAMProvider(preparationQueue: preparationQueue)
+        case .tinyASR: TinyASRProvider(preparationQueue: preparationQueue)
         case .whisperTiny: WhisperProvider(checkpoint: .tiny, preparationQueue: preparationQueue)
         case .whisperBase: WhisperProvider(checkpoint: .base, preparationQueue: preparationQueue)
         case .whisperSmall: WhisperProvider(checkpoint: .small, preparationQueue: preparationQueue)

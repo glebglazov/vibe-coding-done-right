@@ -69,21 +69,14 @@ struct TranscriptionModelSettingsView: View {
     private var languageHint: some View {
         LabeledContent {
             Picker("Language", selection: $settings.languageHint) {
-                ForEach(LanguageHint.allCases, id: \.self) { hint in
+                ForEach(family.languageHints, id: \.self) { hint in
                     Text(hint.displayName).tag(hint)
                 }
             }
             .labelsHidden()
         } label: {
             Text("Language")
-            // What choosing a language commits you to, said where the choice
-            // is made: the failure it causes is a fluent transcript in the
-            // wrong language, which nothing downstream can flag.
-            Text("""
-                Detect sends no language and lets the model decide. Choosing \
-                one forces it, and speech in another language is then \
-                translated into it rather than transcribed — with no error.
-                """)
+            Text(family.languageHintExplanation)
         }
     }
 
@@ -107,11 +100,7 @@ struct TranscriptionModelSettingsView: View {
     private var dictionary: some View {
         VStack(alignment: .leading, spacing: Self.promptSpacing) {
             Text("Dictionary")
-            Text("""
-                Every entry in your Dictionary is passed to the model as a \
-                spelling to prefer. It shares the Vocabulary Prompt's room, and \
-                it is a hint the model may ignore.
-                """)
+            Text(family.spellingHintsExplanation)
             if hintsLeftOut > 0 {
                 Text("^[\(hintsLeftOut) Dictionary entry](inflect: true) left out, because the prompt has no more room. The entries you edited most recently are kept.")
                     .font(.caption)

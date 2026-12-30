@@ -48,6 +48,56 @@ extension TranscriptionModelFamily {
                 Russian speech it can leave out English words. It does not use \
                 your Dictionary yet.
                 """)
+        case .tinyASR:
+            .kinds([.languageHint, .spellingHints])
+        }
+    }
+
+    /// The Language Hints this family takes, in the order its picker shows
+    /// them. Empty for a family that takes none.
+    var languageHints: [LanguageHint] {
+        switch self {
+        case .parakeet, .gigaAM: []
+        case .whisper: LanguageHint.allCases
+        case .tinyASR: [.detect, .english, .russian, .ukrainian]
+        }
+    }
+
+    /// What choosing a language commits the user to, said where the choice is
+    /// made: the failure it causes is wrong text with no error, which nothing
+    /// downstream can flag.
+    var languageHintExplanation: String {
+        switch self {
+        case .parakeet, .gigaAM: ""
+        case .whisper: """
+            Detect sends no language and lets the model decide. Choosing one \
+            forces it, and speech in another language is then translated into \
+            it rather than transcribed — with no error.
+            """
+        case .tinyASR: """
+            Detect listens to the recording and picks Russian or English for \
+            all of it. For Ukrainian, choose it here. Speech in another \
+            language than the one in force comes out as wrong words, with no \
+            error.
+            """
+        }
+    }
+
+    /// What becomes of the Dictionary's Spelling Hints.
+    var spellingHintsExplanation: String {
+        switch self {
+        case .parakeet, .gigaAM: ""
+        case .whisper: """
+            Every entry in your Dictionary is passed to the model as a \
+            spelling to prefer. It shares the Vocabulary Prompt's room, and it \
+            is a hint the model may ignore.
+            """
+        case .tinyASR: """
+            Your Dictionary is passed to the model as spellings to prefer. It \
+            keeps at most 32 words or pairs of words, the rarest ones, and \
+            ignores numbers and very short words. It is a hint the model may \
+            ignore.
+            """
         }
     }
 
@@ -58,11 +108,13 @@ extension TranscriptionModelFamily {
 
     /// How many Spelling Hints this family cannot take next to the typed
     /// prompt — what a settings screen owes the user. A family that takes
-    /// none leaves out every one.
+    /// none leaves out every one. TinyASR is handed all of them and does not
+    /// say which it ignored, so its explanation names its limits instead.
     func spellingHintsLeftOut(typed: String, hints: SpellingHints) -> Int {
         switch self {
         case .parakeet, .gigaAM: hints.spellings.count
         case .whisper: WhisperPrompt(typed: typed, hints: hints).hintsLeftOut
+        case .tinyASR: 0
         }
     }
 }

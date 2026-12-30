@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted.
+Accepted. Amended by
+[ADR-0033](0033-tinyasr-on-both-apps-with-a-detected-language.md): a model that
+cannot run without a language gets, on Detect, the one heard in the recording
+itself. Points 1 and 2 below still hold for everything else: nothing outside the
+recording ever sets a language, and what was heard is not stored.
 
 ## Context
 

@@ -81,6 +81,7 @@ vcdr/
 │   │   # same wording
 │   ├── ParakeetProvider.swift            # FluidAudio Parakeet implementation (actor)
 │   ├── WhisperProvider.swift             # WhisperKit implementation, one actor per checkpoint
+│   ├── TinyASRProvider.swift             # TinyASR for English, Russian and Ukrainian (actor, docs/adr/0033)
 │   ├── GigaAMProvider.swift              # GigaAM v4 through sherpa-onnx (actor, docs/adr/0032)
 │   └── QuietPointSegmenter.swift         # Cuts a long recording at quiet points, for a model with a limited window
 ├── Audio/

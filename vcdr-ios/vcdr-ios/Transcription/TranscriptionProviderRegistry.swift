@@ -30,6 +30,8 @@ final class TranscriptionProviderRegistry {
         // answers only a key that came from elsewhere, with the model iOS
         // starts with.
         case .gigaAMv4: self.provider(for: .parakeetUltra)
+        // No live session drives TinyASR yet.
+        case .tinyASR: self.provider(for: .parakeetUltra)
         }
         providers[model] = provider
         return provider

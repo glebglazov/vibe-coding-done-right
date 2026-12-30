@@ -42,7 +42,7 @@ nonisolated enum TranscriptionModelRoot {
         switch model {
         case .parakeetUltra: ["parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v3-coreml"]
         case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeV3, .whisperLargeV3Turbo,
-             .gigaAMv4: []
+             .gigaAMv4, .tinyASR: []
         }
     }
 

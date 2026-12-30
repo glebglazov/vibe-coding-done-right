@@ -1,7 +1,7 @@
 import Foundation
 
 /// A group of Transcription Models that share what they can be told. Every
-/// Whisper is one family, Parakeet and GigaAM are each their own: a Language
+/// Whisper is one family, Parakeet, GigaAM and TinyASR are each their own: a Language
 /// Hint names the language the speech is in and a vocabulary prompt names the
 /// speaker's own proper nouns, so neither is a property of which size of a
 /// model decodes the audio (`docs/adr/0020`).
@@ -18,6 +18,7 @@ enum TranscriptionModelFamily: String, Codable, Sendable, Hashable, CaseIterable
     case parakeet = "parakeet"
     case whisper = "whisper"
     case gigaAM = "gigaam"
+    case tinyASR = "tinyasr"
 
     /// What a settings section and an inherited value's label call this family.
     /// Never a member's name: the value on screen is the family's, and naming a
@@ -27,6 +28,7 @@ enum TranscriptionModelFamily: String, Codable, Sendable, Hashable, CaseIterable
         case .parakeet: "Parakeet"
         case .whisper: "Whisper"
         case .gigaAM: "GigaAM"
+        case .tinyASR: "TinyASR"
         }
     }
 }
@@ -40,7 +42,7 @@ extension TranscriptionModelFamily {
         switch self {
         case .parakeet: TranscriptionModel.parakeetV3Key
         case .whisper: TranscriptionModel.whisperLargeV3Turbo.rawValue
-        case .gigaAM: nil
+        case .gigaAM, .tinyASR: nil
         }
     }
 
