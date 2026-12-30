@@ -14,6 +14,7 @@
 		E5157DF02F982543004CFE53 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5157DEF2F982543004CFE53 /* WidgetKit.framework */; };
 		E5157DF22F982543004CFE53 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5157DF12F982543004CFE53 /* SwiftUI.framework */; };
 		E5157E032F982544004CFE53 /* vcdr-widgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5157DED2F982543004CFE53 /* vcdr-widgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E5A7C1032F60B00000BB0001 /* TinyASR in Frameworks */ = {isa = PBXBuildFile; productRef = E5A7C1022F60B00000BB0001 /* TinyASR */; };
 		E5A1B2C3D4E5F60000000003 /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = E5A1B2C3D4E5F60000000002 /* WhisperKit */; };
 /* End PBXBuildFile section */
 
@@ -193,6 +194,7 @@
 				AA00000F2F74750000000002 /* FluidAudio in Frameworks */,
 				CC0000042F74750000000001 /* KeyboardKit in Frameworks */,
 				E5A1B2C3D4E5F60000000003 /* WhisperKit in Frameworks */,
+				E5A7C1032F60B00000BB0001 /* TinyASR in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -327,6 +329,7 @@
 				AA00000E2F74750000000002 /* FluidAudio */,
 				CC0000022F74750000000001 /* KeyboardKit */,
 				E5A1B2C3D4E5F60000000002 /* WhisperKit */,
+				E5A7C1022F60B00000BB0001 /* TinyASR */,
 			);
 			productName = "vcdr-ios";
 			productReference = E57289812F74745800E1C61C /* vcdr-ios.app */;
@@ -421,6 +424,7 @@
 				AA00000D2F74750000000002 /* XCRemoteSwiftPackageReference "FluidAudio" */,
 				CC0000012F74750000000001 /* XCRemoteSwiftPackageReference "KeyboardKit" */,
 				E5A1B2C3D4E5F60000000001 /* XCRemoteSwiftPackageReference "WhisperKit" */,
+				E5A7C1012F60B00000BB0001 /* XCLocalSwiftPackageReference "../vendor/TinyASR" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E57289822F74745800E1C61C /* Products */;
@@ -996,6 +1000,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		E5A7C1012F60B00000BB0001 /* XCLocalSwiftPackageReference "../vendor/TinyASR" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../vendor/TinyASR;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		AA00000D2F74750000000002 /* XCRemoteSwiftPackageReference "FluidAudio" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -1043,6 +1054,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E5A1B2C3D4E5F60000000001 /* XCRemoteSwiftPackageReference "WhisperKit" */;
 			productName = WhisperKit;
+		};
+		E5A7C1022F60B00000BB0001 /* TinyASR */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TinyASR;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
