@@ -30,7 +30,10 @@
    A model that no SDK downloads for the app uses `ModelFileDownload`, with
    the size and hash of each file. A model only one platform can run still
    needs its case in the other platform's registry, which answers it with
-   Parakeet and leaves it out of `offeredModels`, as iOS does for GigaAM
+   Parakeet and leaves it out of `offeredModels`, as iOS does for GigaAM.
+   A library with no Apple build of its own is built once from a pinned commit
+   and linked as a local package in `vendor/`, as TinyASR is
+   (`scripts/build-tinyasr`)
 4. Answer the Library's four questions in the provider: `installedDirectory`,
    `isInstalled`, `downloadProgress` (nil when the backend reports none) and
    `isInstallableOnThisDevice()`
@@ -44,11 +47,13 @@
 6. Read what the run hands the provider in
    `transcribe(audioFileURL:settings:spellingHints:)` (iOS:
    `makeLiveSession(settings:spellingHints:)`), and only what the model
-   declared. A Language Hint of `detect` must send no language at all — see
-   `docs/adr/0019`. A model that declares `spellingHints` reads the
-   Dictionary's `SpellingHints` and decides how to use them; Whisper puts them
-   after the typed prompt through `WhisperPrompt` (`docs/adr/0025`). A model
-   that does not declare it ignores them
+   declared. A Language Hint of `detect` must send no language at all, or
+   one heard in this recording when the model cannot work without one — see
+   `docs/adr/0019`. Say which hints the family takes in `languageHints`. A model
+   that declares `spellingHints` reads the Dictionary's `SpellingHints` and
+   decides how to use them; Whisper puts them after the typed prompt through
+   `WhisperPrompt` (`docs/adr/0025`). A model that does not declare it ignores
+   them
 7. Nothing else changes: the session resolves the model a run uses through
    `TranscriptionSettings.effectiveTranscription(for:)` — the active Mode's
    Transcription Override, else the Default — hands the provider the settings

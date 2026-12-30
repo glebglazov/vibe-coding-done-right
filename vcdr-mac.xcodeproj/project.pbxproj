@@ -11,6 +11,7 @@
 		E5F1A0032F50A00000AA0001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E5F1A0022F50A00000AA0001 /* Sparkle */; };
 		E5C1B1502F4674F50029DBEB /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = E5C1B1522F4674F50029DBEB /* WhisperKit */; };
 		E5A7C0032F60B00000AA0001 /* SherpaOnnx in Frameworks */ = {isa = PBXBuildFile; productRef = E5A7C0022F60B00000AA0001 /* SherpaOnnx */; };
+		E5A7C1032F60B00000AA0001 /* TinyASR in Frameworks */ = {isa = PBXBuildFile; productRef = E5A7C1022F60B00000AA0001 /* TinyASR */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +74,7 @@
 				E5F1A0032F50A00000AA0001 /* Sparkle in Frameworks */,
 				E5C1B1502F4674F50029DBEB /* WhisperKit in Frameworks */,
 				E5A7C0032F60B00000AA0001 /* SherpaOnnx in Frameworks */,
+				E5A7C1032F60B00000AA0001 /* TinyASR in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -131,6 +133,7 @@
 				E5D6B8502F466D00002066AA /* FluidAudio */,
 				E5C1B1522F4674F50029DBEB /* WhisperKit */,
 				E5A7C0022F60B00000AA0001 /* SherpaOnnx */,
+				E5A7C1022F60B00000AA0001 /* TinyASR */,
 				E5F1A0022F50A00000AA0001 /* Sparkle */,
 			);
 			productName = "vcdr-mac";
@@ -194,6 +197,7 @@
 				E5F1A0012F50A00000AA0001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				E5C1B1512F4674F50029DBEB /* XCRemoteSwiftPackageReference "WhisperKit" */,
 				E5A7C0012F60B00000AA0001 /* XCLocalSwiftPackageReference "vendor/SherpaOnnx" */,
+				E5A7C1012F60B00000AA0001 /* XCLocalSwiftPackageReference "vendor/TinyASR" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E5D6B81B2F466C82002066AA /* Products */;
@@ -535,6 +539,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = vendor/SherpaOnnx;
 		};
+		E5A7C1012F60B00000AA0001 /* XCLocalSwiftPackageReference "vendor/TinyASR" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = vendor/TinyASR;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -568,6 +576,10 @@
 		E5A7C0022F60B00000AA0001 /* SherpaOnnx */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SherpaOnnx;
+		};
+		E5A7C1022F60B00000AA0001 /* TinyASR */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TinyASR;
 		};
 		E5C1B1522F4674F50029DBEB /* WhisperKit */ = {
 			isa = XCSwiftPackageProductDependency;

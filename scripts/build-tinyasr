@@ -1,0 +1,83 @@
+#!/bin/bash
+# Builds TinyASR (Rust, Apache 2.0) from one pinned commit into the xcframework
+# that vendor/TinyASR links, so a build of VCDR needs no Rust.
+#
+#   scripts/build-tinyasr <output folder>
+#
+# To take a new TinyASR: change `commit`, run this, upload the zip as a
+# pre-release (a normal release would become the one the site's download button
+# opens), and put its URL and checksum into vendor/TinyASR/Package.swift.
+set -euo pipefail
+
+commit=c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+export MACOSX_DEPLOYMENT_TARGET=15.0 IPHONEOS_DEPLOYMENT_TARGET=26.0
+
+output=${1:?usage: scripts/build-tinyasr <output folder>}
+mkdir -p "$output"
+output=$(cd "$output" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+git -C "$work" init -q source
+cd "$work/source"
+git fetch -q --depth 1 https://github.com/dkaraush/tinyasr "$commit"
+git checkout -q FETCH_HEAD
+
+targets=(aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios)
+rustup target add "${targets[@]}"
+for target in "${targets[@]}"; do
+    cargo build --release --features c-api --target "$target"
+done
+
+# The headers sit one folder down: two xcframeworks with a module map at the
+# top of their headers cannot be linked into one app.
+mkdir -p "$work/headers/CTinyASR"
+cp include/tinyasr.h include/tinylid.h "$work/headers/CTinyASR/"
+cat > "$work/headers/CTinyASR/module.modulemap" <<'MAP'
+module CTinyASR {
+    header "tinyasr.h"
+    header "tinylid.h"
+    export *
+}
+MAP
+
+# One object per slice, with only TinyASR's own functions visible. Another Rust
+# library in the same app, such as the one in FluidAudio, brings the same Rust
+# runtime, and two visible copies of it do not link.
+printf '_tinyasr_*\n_tinylid_*\n' > "$work/exported"
+hide() { # <target> <arch> <platform> <minimum version>
+    local folder=target/$1/release
+    xcrun ld -r -arch "$2" -platform_version "$3" "$4" "$4" \
+        -exported_symbols_list "$work/exported" -force_load "$folder/libtinyasr.a" -o "$folder/tinyasr.o"
+    strip -S -x "$folder/tinyasr.o"
+    rm "$folder/libtinyasr.a"
+    libtool -static -o "$folder/libtinyasr.a" "$folder/tinyasr.o"
+}
+hide aarch64-apple-darwin arm64 macos "$MACOSX_DEPLOYMENT_TARGET"
+hide x86_64-apple-darwin x86_64 macos "$MACOSX_DEPLOYMENT_TARGET"
+hide aarch64-apple-ios arm64 ios "$IPHONEOS_DEPLOYMENT_TARGET"
+hide aarch64-apple-ios-sim arm64 ios-simulator "$IPHONEOS_DEPLOYMENT_TARGET"
+hide x86_64-apple-ios x86_64 ios-simulator "$IPHONEOS_DEPLOYMENT_TARGET"
+
+join() { # <name> <target>...
+    local name=$1 target
+    shift
+    local slices=()
+    for target in "$@"; do slices+=("target/$target/release/libtinyasr.a"); done
+    mkdir -p "$work/$name"
+    lipo -create "${slices[@]}" -output "$work/$name/libtinyasr.a"
+}
+join macos aarch64-apple-darwin x86_64-apple-darwin
+join ios aarch64-apple-ios
+join simulator aarch64-apple-ios-sim x86_64-apple-ios
+
+rm -rf "$output/TinyASR.xcframework" "$output/TinyASR.xcframework.zip"
+xcodebuild -create-xcframework \
+    -library "$work/macos/libtinyasr.a" -headers "$work/headers" \
+    -library "$work/ios/libtinyasr.a" -headers "$work/headers" \
+    -library "$work/simulator/libtinyasr.a" -headers "$work/headers" \
+    -output "$output/TinyASR.xcframework"
+cp LICENSE "$output/TinyASR.xcframework/LICENSE"
+cd "$output"
+ditto -c -k --keepParent TinyASR.xcframework TinyASR.xcframework.zip
+echo "checksum: $(shasum -a 256 TinyASR.xcframework.zip | cut -d" " -f1)"
