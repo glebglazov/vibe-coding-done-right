@@ -72,7 +72,9 @@ vcdr/
 │   │   # (keyed by family, so every Whisper shares one set — docs/adr/0020),
 │   │   # TranscriptionModelState (a model's own state as a Library row shows
 │   │   # it, and why a removal is refused), TranscriptionModelFiles (an
-│   │   # install's size on disk, and its deletion), WhisperCheckpoint (the
+│   │   # install's size on disk, and its deletion), ModelFileDownload
+│   │   # (downloads a model published as plain files, each checked by its
+│   │   # hash), WhisperCheckpoint (the
 │   │   # weights argmax publishes, and which model each one is) and
 │   │   # ModelReadiness with the narrator that words the Preparation
 │   │   # Heartbeat — both products show the same Library, so both read the
@@ -80,7 +82,6 @@ vcdr/
 │   ├── ParakeetProvider.swift            # FluidAudio Parakeet implementation (actor)
 │   ├── WhisperProvider.swift             # WhisperKit implementation, one actor per checkpoint
 │   ├── GigaAMProvider.swift              # GigaAM v4 through sherpa-onnx (actor, docs/adr/0032)
-│   ├── ModelFileDownload.swift           # Downloads a model published as plain files, each checked by its hash
 │   └── QuietPointSegmenter.swift         # Cuts a long recording at quiet points, for a model with a limited window
 ├── Audio/
 │   ├── AudioRecorder.swift               # Hands out one recording per start, feeds the waveform
