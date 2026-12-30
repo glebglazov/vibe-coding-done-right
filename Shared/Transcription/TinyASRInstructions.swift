@@ -2,9 +2,9 @@ import Foundation
 
 /// What TinyASR is told about one recording.
 nonisolated struct TinyASRInstructions: Equatable, Sendable {
-    /// The languages Detect chooses from. Ukrainian is not one of them: with it
+    /// The languages Detect chooses from, as TinyASR names them. Ukrainian is not one of them: with it
     /// in the list, the detector took 13 of 100 Russian clips for Ukrainian (`docs/adr/0033`).
-    static let detectedLanguages = [LanguageHint.russian, .english].compactMap(\.languageCode)
+    static let detectedLanguages = ["ru", "en"]
 
     /// The language to recognize in, or nil when it has to be detected.
     let language: String?
