@@ -10,6 +10,8 @@ Telegram's TinyASR (English, Russian and Ukrainian, Apache 2.0) is offered as on
 
 **Short words.** The voice detector needs a moment to settle, so a recording of one short word can come back empty. When a recording gives no text, the package recognizes it once more with a second of silence in front.
 
+**The live view on the iPhone.** TinyASR streams by itself, so a live session hands it each buffer and shows what it returns (ADR-0022 has the other two routes). It runs in its low CPU mode on two threads. On Detect, the text starts after three seconds of speech, because the language detector needs that much. The audio before that is kept and recognized first.
+
 ## Considered Options
 
 - **The simpler greedy decoding.** Rejected: it ignores the Dictionary, and it skips speech too.

@@ -8,11 +8,12 @@ import Foundation
 /// the cost a person actually feels.
 final class TranscriptionProviderRegistry {
 
-    /// The Transcription Model Library iOS offers, smallest Whisper first,
+    /// The Transcription Model Library iOS offers, the Whispers smallest first,
     /// which is the order someone hunting for one their phone keeps up with
     /// reads in. Not derived from `TranscriptionModel`'s cases: a case existing
     /// is not a claim that this platform has a provider for it.
-    static let offeredModels: [TranscriptionModel] = [.parakeetUltra] + WhisperCheckpoint.allCases.map(\.model)
+    static let offeredModels: [TranscriptionModel] =
+        [.parakeetUltra, .tinyASR] + WhisperCheckpoint.allCases.map(\.model)
 
     private var providers: [TranscriptionModel: any StreamingTranscriptionProvider] = [:]
 
@@ -20,6 +21,7 @@ final class TranscriptionProviderRegistry {
         if let resident = providers[model] { return resident }
         let provider: any StreamingTranscriptionProvider = switch model {
         case .parakeetUltra: ParakeetProvider()
+        case .tinyASR: TinyASRProvider()
         case .whisperTiny: WhisperProvider(checkpoint: .tiny)
         case .whisperBase: WhisperProvider(checkpoint: .base)
         case .whisperSmall: WhisperProvider(checkpoint: .small)
@@ -30,8 +32,6 @@ final class TranscriptionProviderRegistry {
         // answers only a key that came from elsewhere, with the model iOS
         // starts with.
         case .gigaAMv4: self.provider(for: .parakeetUltra)
-        // No live session drives TinyASR yet.
-        case .tinyASR: self.provider(for: .parakeetUltra)
         }
         providers[model] = provider
         return provider

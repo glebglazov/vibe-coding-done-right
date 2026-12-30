@@ -29,6 +29,13 @@ public final class SpokenLanguageDetector: @unchecked Sendable {
         tinylid_free(handle)
     }
 
+    /// How much of `samples` is speech, in seconds.
+    public func secondsOfSpeech(in samples: [Float]) -> Double {
+        var speech = [Float](repeating: 0, count: samples.count)
+        let count = tinylid_speech(handle, samples, samples.count, &speech)
+        return Double(max(0, count)) / Double(TinyASRModel.sampleRate)
+    }
+
     /// The likeliest of `candidates`. Listens to the first 30 seconds of speech,
     /// and to all of the audio when it holds too little speech to count as any,
     /// so one short word still gets an answer. Nil only when the detector knows
