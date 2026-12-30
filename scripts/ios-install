@@ -1,11 +1,11 @@
 #!/bin/bash
-# ios-install 1 - a copy of muxify-dev/muxify-mobile scripts/ios-install @ d8169eb; fix it there, then copy it.
+# ios-install 1 - a copy of muxify-dev/muxify-mobile scripts/ios-install @ b9c3a16; fix it there, then run scripts/ios-scripts update.
 #
 # Builds the app of this repo once and installs it on a paired iPhone or iPad, then opens it. A repo gives its
-# settings in its Makefile and includes scripts/ios-install.mk, so everyone runs `make install`.
+# settings in its Makefile and includes scripts/ios-install.mk, so everyone runs `make install-ios`.
 #
-#   make install                      a terminal lists the devices and asks; without one, the list and exit 2
-#   make install DEVICE=<udid|name|part of a name|all>
+#   make install-ios                  a terminal lists the devices and asks; without one, the list and exit 2
+#   make install-ios DEVICE=<udid|name|part of a name|all>
 #   scripts/ios-install --list        the devices with their full ids;  --list --json  the same as JSON
 #
 # Settings: IOS_PROJECT or IOS_WORKSPACE, IOS_SCHEME, and IOS_PREPARE (a shell command run before the build).
