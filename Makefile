@@ -1,4 +1,4 @@
-# make install          a Release build of the iOS app on your iPhone or iPad: it lists the paired devices and asks
+# make install-ios      a Release build of the iOS app on your iPhone or iPad: it lists the paired devices and asks
 #                       (DEVICE=<id, name or all>, CONFIG=Debug, LAUNCH=0, TEAM=<team id>; scripts/ios-install)
 #
 # make testflight       the next version of the iOS app to App Store Connect and TestFlight (UPLOAD=0 builds only;
