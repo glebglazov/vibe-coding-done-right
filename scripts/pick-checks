@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Prints the checks that this branch needs before it lands, each with the file that asks for it.
+
+    python3 -I scripts/pick-checks          compares the files of now with the merge base of origin/HEAD and HEAD
+    python3 -I scripts/pick-checks run      runs the tests that they need; make local-check does this and posts the result
+
+Each check is required. Add one that can also see the change. Three kinds of line:
+
+    make ...              run it. The line of local-check names the tests that it runs
+    UNMAPPED <file>       no check sees this file: decide what covers it, and say so in the pull request
+    LANDS-ALONE <file>    it lands in a pull request of its own, after the full run of its parts
+
+The folders of a part are in scripts/ship-parts.ini, and `make test-<part>` tests it.
+"""
+
+import fnmatch
+import pathlib
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.append(str(pathlib.Path(__file__).resolve().parent))
+import ship_parts
+
+# Text, pictures and the kept results of eval runs, which no check reads.
+TEXT = ['*.md', 'docs/*', 'vcdr-ios/docs/*', 'outputs/*', '.gitignore', '.agents/*', '.claude/*', 'evals/*/ledger/*',
+        'evals/*/ledger-v2/*', 'evals/*/outputs/*', 'evals/*/results/*']
+# Files in no part that have tests of their own.
+OTHERS = {'test-scripts': ['scripts/pick-checks', 'scripts/pick_checks_test.py', 'scripts/ship-parts.ini'],
+          'test-site': ['scripts/check-site'], 'test-evals': ['evals/dictation_prompts/*', 'evals/recordings/*']}
+# Files of a part that its tests do not see: what packs, signs and deploys a release, and the UI tests, which nothing runs.
+UNSEEN = ['build-release.sh', 'ExportOptions.plist', 'dmg-assets/*', 'scripts/ios-testflight', '*.entitlements',
+          'vcdr-ios/vcdr-iosUITests/*', '*/Dockerfile', '*/nginx.conf', 'vcdr-server/config/*', 'vcdr-site/config/*', '*/.kamal/*']
+# They change the data that a user has, in the database, in iCloud or in the keychain, and an older app reads it too.
+ALONE = ['Shared/History/ConversationDatabaseSchema.swift', 'Shared/Substitutions/SubstitutionDatabase.swift',
+         'Shared/Sync/RecordFileMigrator.swift', 'Shared/Sync/RecordFileFolderRename.swift',
+         'Shared/Secrets/KeychainSecretStore.swift']
+
+
+def matches(path, patterns):
+    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+
+
+def targets(changed, parts):
+    """{make target: the files that ask for it}. The tests of the scripts take a moment, so they always run."""
+    found = {'test-scripts': []}
+    for file in changed:
+        if matches(file, TEXT + UNSEEN):
+            continue
+        names = [name for name, patterns in OTHERS.items() if matches(file, patterns)]
+        for name in names + ['test-' + part.name for part in parts if ship_parts.inside(file, part.folders)]:
+            found.setdefault(name, []).append(file)
+    return found
+
+
+def pick(changed, parts):
+    """The lines to print, as pairs of a check and its reason."""
+    run = targets(changed, parts)
+    yield 'make local-check', 'runs ' + ', '.join(name + (' for ' + some(files) if files else '') for name, files in run.items())
+    seen = {file for files in run.values() for file in files}
+    for file in changed:
+        if matches(file, TEXT):
+            continue
+        linked = [part.name for part in parts if ship_parts.inside(file, part.links)]
+        if file not in seen:
+            yield 'UNMAPPED ' + file, 'no check sees this file'
+        elif linked:
+            yield 'UNMAPPED ' + file, 'it also changes %s, and the tests there do not see it' % ' and '.join(linked)
+    alone = [file for file in changed if matches(file, ALONE)]
+    for file in alone:
+        yield 'LANDS-ALONE ' + file, 'it changes stored data'
+    for part in parts:
+        if any(ship_parts.inside(file, part.folders) for file in alone):
+            yield part.full_run, 'a file lands alone'
+
+
+def some(files):
+    return files[0] + (' and %d more' % (len(files) - 1) if len(files) > 1 else '')
+
+
+def git(*args):
+    return subprocess.run(['git', '-c', 'core.quotePath=false', *args], cwd=ship_parts.ROOT, check=True,
+                          capture_output=True, text=True).stdout.splitlines()
+
+
+def changed_files():
+    """Also what is not committed yet, so that a builder can ask too. A moved file has its old and its new name."""
+    base = git('merge-base', 'origin/HEAD', 'HEAD')[0]
+    return sorted({*git('diff', '--name-only', '--no-renames', base), *git('ls-files', '--others', '--exclude-standard')})
+
+
+def main(args):
+    if args not in ([], ['run']):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        parts = ship_parts.parts()
+    except ship_parts.Wrong as wrong:
+        print('pick-checks: %s' % wrong, file=sys.stderr)
+        return 2
+    changed = changed_files()
+    if args:
+        # After a failure the others still run, so that one run shows them all.
+        return subprocess.run(['make', '--keep-going', *targets(changed, parts)], cwd=ship_parts.ROOT).returncode
+    for check, reason in pick(changed, parts):
+        print('%-40s  # %s' % (check, reason))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
