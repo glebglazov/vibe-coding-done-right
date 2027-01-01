@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Checks the release site, vcdr-site/public: make test-site
+
+Each link of a page to a file of the site has its file, and each version in the appcast has what Sparkle needs to offer
+it: a build number of its own, and a download over https with its size and its EdDSA signature. It opens no address.
+"""
+
+import html.parser
+import pathlib
+import sys
+import urllib.parse
+import xml.etree.ElementTree as ElementTree
+
+PUBLIC = pathlib.Path(__file__).resolve().parent.parent/'vcdr-site/public'
+SPARKLE = '{http://www.andymatuschak.org/xml-namespaces/sparkle}'
+
+
+class Links(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        self.found += [value for name, value in attrs if name in ('href', 'src') and value]
+
+
+def wrong_links(page):
+    links = Links()
+    links.feed(page.read_text(encoding='utf-8'))
+    for link in links.found:
+        parsed = urllib.parse.urlparse(link)
+        if parsed.scheme or parsed.netloc or not parsed.path:
+            continue
+        folder = PUBLIC if parsed.path.startswith('/') else page.parent
+        if not (folder/parsed.path.lstrip('/')).exists():
+            yield '%s links to %s, and the site has no such file' % (page.relative_to(PUBLIC), link)
+
+
+def wrong_versions(appcast):
+    builds = []
+    for item in ElementTree.parse(appcast).iter('item'):
+        name = 'the appcast entry %s' % item.findtext('title')
+        build, download = item.findtext(SPARKLE + 'version') or '', item.find('enclosure')
+        if not build.isdigit() or build in builds:
+            yield '%s has the build number "%s", and it needs a number that no other entry has' % (name, build)
+        builds.append(build)
+        given = download.attrib if download is not None else {}
+        if not given.get('url', '').startswith('https://'):
+            yield '%s has no download over https' % name
+        if not given.get('length', '').isdigit():
+            yield '%s does not say how large its download is' % name
+        if not given.get(SPARKLE + 'edSignature'):
+            yield '%s has no signature, so Sparkle refuses it' % name
+    if not builds:
+        yield 'the appcast has no entry'
+
+
+def main():
+    pages = sorted(PUBLIC.rglob('*.html'))
+    wrong = [line for page in pages for line in wrong_links(page)] if pages else ['the site has no page']
+    try:
+        wrong += wrong_versions(PUBLIC/'appcast.xml')
+    except (OSError, ElementTree.ParseError) as error:
+        wrong.append('the appcast cannot be read: %s' % error)
+    print('\n'.join('check-site: ' + line for line in wrong) or 'check-site: %d pages and the appcast are good' % len(pages))
+    return 1 if wrong else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

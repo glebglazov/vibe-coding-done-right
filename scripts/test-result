@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Says in some lines how a test run of Xcode ended: python3 -I scripts/test-result <result bundle> <log>
+
+xcodebuild prints the log of the app between its own lines, and a run in which no test started can also end well. So this
+reads the result bundle. Exit 0 only when tests ran and none failed.
+"""
+
+import json
+import subprocess
+import sys
+
+
+def main(bundle, log):
+    read = subprocess.run(['xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', bundle],
+                          capture_output=True, text=True)
+    summary = json.loads(read.stdout) if read.returncode == 0 else {}
+    passed, failed, skipped = (summary.get(key, 0) for key in ('passedTests', 'failedTests', 'skippedTests'))
+    for failure in summary.get('testFailures', []):
+        print('FAILED %s: %s' % (failure['testIdentifierString'], failure['failureText']))
+    if not passed + failed:
+        with open(log, errors='replace') as lines:
+            print(''.join(dict.fromkeys(line for line in lines if 'error:' in line)), end='')
+        print('No test ran.')
+    print('%d passed, %d failed, %d skipped. The log is %s, and the result bundle is %s' % (passed, failed, skipped, log, bundle))
+    return 0 if passed and not failed else 1
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    sys.exit(main(*sys.argv[1:]))
