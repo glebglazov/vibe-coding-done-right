@@ -79,6 +79,14 @@ fi
 
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
+# The risks of this commit, and the question if it goes out. A commit that is good to ship
+# gets one line and no question. With no terminal to answer in, the person who decides reads
+# `python3 -I scripts/release_risks.py --part mac` first, and RISKS=seen then stands for
+# their yes. A local build goes to nobody, so it does not ask.
+if [ "$NOTARIZE" = 1 ]; then
+    python3 -I scripts/release_risks.py --part mac --ask || exit
+fi
+
 # Archiving clears ONLY_ACTIVE_ARCH, so it would also build x86_64 — which FluidAudio
 # does not compile for. The transcription path is ANE-optimized CoreML anyway, so an
 # Intel slice would be dead weight even if it built.
