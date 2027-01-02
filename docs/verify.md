@@ -68,7 +68,8 @@ It does not report itself: the `green-main` skill writes the status `good-to-shi
 
 `python3 -I scripts/release_risks.py --part <part>` shows what you risk with this commit. It decides nothing.
 
-- `ios`: `make testflight` shows it and asks before the upload.
+- `ios`: `make testflight` shows it and asks before the upload. Right after a landing, `make testflight LANDING=<PR>`
+  does neither: the PR tells the risks under "What we release".
 - `mac`: `./build-release.sh` shows it and asks before the build.
 - `server` and `site`: no command here deploys them and asks. Run the report first, then `kamal deploy` in `vcdr-server`
   or `vcdr-site`. `./build-release.sh --publish` also deploys the site, with all that is on the commit, so look at the
