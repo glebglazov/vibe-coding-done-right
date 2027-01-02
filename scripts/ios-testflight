@@ -1,10 +1,11 @@
 #!/bin/bash
-# ios-testflight 6 - a copy of muxify-dev/muxify-mobile scripts/ios-testflight @ 820541a; fix it there, then run scripts/shared-scripts update.
+# ios-testflight 7 - a copy of muxify-dev/muxify-mobile scripts/ios-testflight @ 37f1525; fix it there, then run scripts/shared-scripts update.
 #
 # Archives the app of this repo and uploads it to App Store Connect, where TestFlight shows it after Apple processed
 # it. A repo gives its settings in its Makefile and includes scripts/ios-testflight.mk, so everyone runs:
 #
 #   make testflight                    archive and upload the next version
+#   make testflight LANDING=12         the same right after the merge of pull request 12, with no question
 #   make testflight UPLOAD=0           archive and keep the .ipa in build/ios-testflight/, upload nothing
 #   make testflight-cut                close the version, so that the next upload gets the next one
 #   make testflight-cut NEXT=0.1.0     the same, and choose what the next one is
@@ -27,13 +28,14 @@
 #           IOS_TESTFLIGHT_RUN: a program that make testflight starts this script through. It gets the script as its
 #           arguments, and can ask for an approval or set the credentials of asc.
 #           IOS_PART: the part of scripts/ship-parts.ini that this app is, in a repo that lists its parts there.
-# Options:  UPLOAD=1|0 (1), NEXT=<x.y.z> for a cut, TEAM=<Apple team id> to sign with your own team.
+# Options:  UPLOAD=1|0 (1), LANDING=<number of a pull request>, NEXT=<x.y.z> for a cut, TEAM=<Apple team id> to sign with your own team.
 #
 # Before an upload, a repo that has scripts/release_risks.py shows the risks of the commit and asks you, except when the
 # commit is good-to-ship. With no terminal to answer in, the person who decides reads that report first, and RISKS=seen
-# then stands for their yes.
+# then stands for their yes. With LANDING nobody is asked: the commit must be the merge of that pull request, and its text
+# must have the part "What we release", which tells the risks.
 #
-# Exit: 0 done; 5 nobody said yes to the risks; 2 a setting or option is missing or wrong; 3 git cannot give the version or the build number, or cannot
+# Exit: 0 done; 5 nobody said yes to the risks, or LANDING is not the landing of this commit; 2 a setting or option is missing or wrong; 3 git cannot give the version or the build number, or cannot
 # take the tag; 4 a part of the archive has another version or build number; a failed prepare, archive or upload exits
 # with the status of that command.
 
@@ -63,6 +65,7 @@ check_settings() {
     say "To choose another, close the open one first: make testflight-cut NEXT=<x.y.z>."
     exit 2
   fi
+  case "$LANDING" in *[!0-9]* | 0*) say "ios-testflight: LANDING is the number of a pull request, such as 12."; exit 2 ;; esac
   case "$UPLOAD" in 0 | 1) ;; *) say "ios-testflight: UPLOAD is 1 or 0."; exit 2 ;; esac
   case "$WAY" in xcode | asc) ;; *) say "ios-testflight: IOS_TESTFLIGHT_UPLOAD is xcode or asc."; exit 2 ;; esac
   if [ "$WAY" = asc ] && [ "$UPLOAD" = 1 ] && ! command -v asc >/dev/null; then
@@ -262,7 +265,11 @@ main() {
   read_version
   ARCHIVE=$TMP/app.xcarchive
   # Before the archive, so that nobody has to come back for the question.
-  if [ "$UPLOAD" = 1 ] && [ -e scripts/release_risks.py ]; then python3 -I scripts/release_risks.py ${IOS_PART:+--part "$IOS_PART"} --ask || exit; fi
+  if [ "$UPLOAD" = 1 ] && [ -e scripts/release_risks.py ]; then
+    local question=(--ask)
+    [ -n "$LANDING" ] && question=(--landing "$LANDING")
+    python3 -I scripts/release_risks.py ${IOS_PART:+--part "$IOS_PART"} "${question[@]}" || exit
+  fi
 
   if [ -n "$IOS_PREPARE" ]; then
     say "Preparing: $IOS_PREPARE"
